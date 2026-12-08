@@ -1,0 +1,92 @@
+.button:focus-visible,
+.text-input:focus-visible {
+  outline: var(--ln-layout-focus-ring-width) solid var(--ln-role-focus-ring);
+  outline-offset: var(--ln-layout-focus-ring-offset);
+}
+
+.button,
+.text-input {
+  font-family: var(--ln-type-ui-body-family);
+  font-size: var(--ln-type-ui-body-size);
+  line-height: var(--ln-type-ui-body-line-height);
+}
+
+.button {
+  display: inline-flex;
+  min-block-size: var(--ln-layout-button-height);
+  align-items: center;
+  justify-content: center;
+  padding-inline: var(--ln-space-3);
+  border: 1px solid transparent;
+  border-radius: var(--ln-radius-control);
+  color: var(--ln-color-text-body);
+  background: transparent;
+  font-weight: var(--ln-type-ui-body-emphasis-weight);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.button--plain:hover,
+.button[aria-expanded='true'] {
+  background: var(--ln-color-surface-hover);
+}
+
+.button[aria-expanded='true'] {
+  color: var(--ln-role-selection-text);
+}
+
+.button--outline,
+.text-input {
+  border: 1px solid var(--ln-role-control-border);
+  background: var(--ln-color-surface-canvas);
+  color: var(--ln-color-text-body);
+}
+
+.button--outline:hover {
+  background: var(--ln-color-surface-hover);
+}
+
+.button--primary {
+  background: var(--ln-color-accent-fill);
+  color: var(--ln-color-accent-on-fill);
+}
+
+.button--primary:hover {
+  background: var(--ln-color-accent-pressed);
+}
+
+.button:disabled {
+  background: var(--ln-color-surface-inactive);
+  color: var(--ln-color-text-disabled);
+  cursor: default;
+}
+
+.text-input {
+  min-block-size: var(--ln-layout-input-height);
+  padding-inline: var(--ln-space-3);
+  border-radius: var(--ln-radius-control);
+}
+
+.text-input::placeholder {
+  color: var(--ln-color-text-muted);
+}
+
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ln-space-2);
+  padding: var(--ln-space-2) var(--ln-space-3);
+  border-radius: var(--ln-radius-control);
+}
+
+.notice--info {
+  background: var(--ln-color-status-info-surface);
+  color: var(--ln-color-status-info-text);
+}
+
+.notice--error {
+  background: var(--ln-color-status-error-surface);
+  color: var(--ln-color-status-error-text);
+}

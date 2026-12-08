@@ -7,11 +7,15 @@
 | [首版桌面编辑器技术规格](01-architecture/20261208-desktop-editor-spec.md) | 查首版功能范围、运行流程、文件与翻译契约、实施顺序及验收 | 草案，待评审 |
 | [目录分层与模块架构](01-architecture/20261208-module-architecture.md) | 查前端和 Rust 路径、状态归属、依赖边界及目录拆分规则 | 草案，待评审 |
 | [技术选型](01-architecture/20261208-technology-selection.md) | 查 Tauri、Rust 和编辑器内核的取舍、原型证据及双平台重审条件 | 已采用技术方向，双平台待验证 |
-| [编码规范](05-governance/20261208-coding-standards.md) | 查可读性、类与函数、文件拆分、注释、字面量、命名与格式化 | 现行，自动检查随样机接入 |
+| [设计体系、设计令牌与主题](02-design/20261208-design-system/README.md) | 查令牌清单、组件接入、主题切换与视觉检查 | 实施中，M0 已接入 |
+| [首版开发计划](06-tracking/20261208-phase-one-development-plan.md) | 查 M0 至 M5 的任务、依赖和验收清单 | 现行，M0 本机验收完成 |
+| [编码规范](05-governance/20261208-coding-standards.md) | 查可读性、类与函数、文件拆分、注释、字面量、命名与格式化 | 现行，自动检查已接入 |
 | [文档维护规则](05-governance/20261208-documentation-policy.md) | 查目录、命名、权威来源、更新和迁移规则 | 现行 |
 
 ## 二. 按任务阅读
 
+- 开始实施或验收一个阶段，查[阶段及依赖](06-tracking/20261208-phase-one-development-plan.md#milestones)。
+- 改组件样式、新增令牌或接入主题切换，查[令牌结构](02-design/20261208-design-system/README.md#token-contract)、[接入方式](02-design/20261208-design-system/README.md#usage)和[主题运行机制](02-design/20261208-design-system/README.md#theme-runtime)。
 - 准备落代码、判断状态该放哪里或拆分模块，查[前端状态归属](01-architecture/20261208-module-architecture.md#frontend)、[Rust 系统边界](01-architecture/20261208-module-architecture.md#rust)和[模块拆分规则](01-architecture/20261208-module-architecture.md#module-growth)。
 - 写代码或评审时，查[函数与类](05-governance/20261208-coding-standards.md#functions-and-classes)、[命名规则](05-governance/20261208-coding-standards.md#naming)、[格式化与检查](05-governance/20261208-coding-standards.md#formatting)和[开源代码参考](05-governance/20261208-coding-standards.md#open-source-references)。
 - 改编辑、源码切换或中文输入体验，查[编辑器与选区](01-architecture/20261208-desktop-editor-spec.md#editing)。

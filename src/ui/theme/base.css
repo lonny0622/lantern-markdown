@@ -1,0 +1,23 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+:root {
+  background: var(--ln-color-surface-canvas);
+  color: var(--ln-color-text-body);
+  font-family: var(--ln-type-ui-body-family);
+  font-size: var(--ln-type-ui-body-size);
+  line-height: var(--ln-type-ui-body-line-height);
+}
+
+body {
+  margin: 0;
+}
+
+.startup-message {
+  inline-size: min(100%, var(--ln-layout-reading-max-width));
+  margin-inline: auto;
+  padding: var(--ln-space-6);
+}

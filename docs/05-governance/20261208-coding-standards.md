@@ -2,7 +2,7 @@
 
 | 状态 | 对应源码范围 | 创建日期 | 最后更新 |
 | --- | --- | --- | --- |
-| 现行，自动检查随样机接入 | `src/`、`src-tauri/`、`tests/` 和项目配置 | 2026-12-08 | 2026-12-08 |
+| 现行，自动检查已接入 | `src/`、`src-tauri/`、`tests/` 和项目配置 | 2026-12-08 | 2026-12-08 |
 
 本规范用于灯下 Markdown 的 TypeScript、React 和 Rust 新代码及重构。功能行为查[首版规格](../01-architecture/20261208-desktop-editor-spec.md)，目录归属与模块依赖查[模块架构](../01-architecture/20261208-module-architecture.md)。格式化由工具统一，逻辑和模块边界由测试与评审核对。
 
@@ -61,7 +61,7 @@
 | 超时、并发、容量、退避或协议版本 | 在负责的模块命名，注明单位和用途。例如 `TRANSLATION_TIMEOUT_MS`、`MAX_PARALLEL_TRANSLATION_REQUESTS`。需由用户配置的值放进有校验和缺省值的设置模型。 |
 | 状态、命令、事件、错误码、持久化键 | 由拥有该契约的模块定义封闭类型或运行时常量。跨进程值集中在平台契约和 Rust 传输类型，调用方引用同一份本语言定义。 |
 | 需要展示和比较的状态 | TypeScript 优先用字符串字面量联合或可辨识联合。需要运行时枚举或校验时，从 `as const` 对象或列表派生类型。Rust 用 `enum`，序列化名称服从接口契约。 |
-| 用户可见文案与样式值 | 跨页面含义相同的提示由所属功能集中维护，错误码在显示层映射为文案。共享颜色、间距、字重等由设计令牌提供，局部几何值就近放在组件样式。 |
+| 用户可见文案与样式值 | 跨页面含义相同的提示由所属功能集中维护，错误码在显示层映射为文案。共享颜色、间距、字重等由[设计令牌](../02-design/20261208-design-system/README.md#token-contract)提供，局部几何值就近放在组件样式。 |
 
 相同字面量只有代表同一规则才复用常量。20 秒的翻译超时和 20 像素的视觉尺寸各自归属。一次性且含义明确的协议字段可随契约就近定义。跨进程传输的枚举使用稳定的字符串值并校验输入。协议统一采用 `camelCase` 时，Rust 可用 `#[serde(rename_all = "camelCase")]` 对齐。单个字段或变体有约定名称时，使用 `#[serde(rename = "…")]`。
 
@@ -100,7 +100,7 @@ type CloseDecision = (typeof CLOSE_DECISIONS)[number];
 
 Prettier 参数由首个样机的仓库配置维护。采用 `tabWidth: 2`、`useTabs: false`、`singleQuote: true`、`jsxSingleQuote: false`、`semi: true`、`trailingComma: "all"`、`printWidth: 100` 和 `endOfLine: "lf"`。`printWidth` 是换行目标。TypeScript 导入主要按外部依赖、项目模块、同模块相对导入分组，纯类型使用 `import type`。副作用导入如主题样式需保留加载顺序。文档和测试语料的 CRLF、BOM 等字节保真样例按原用途保留。生成的契约和产物从生成入口更新，并按其工具格式输出。 [Prettier 选项](https://prettier.io/docs/options) · [cargo fmt](https://doc.rust-lang.org/cargo/commands/cargo-fmt.html)
 
-首个可运行样机接入工具配置、项目级检查入口和 CI。工具统一处理格式，评审集中看命名、接口、状态归属、副作用和异常路径。确需局部关闭规则时，在对应位置写明原因与适用范围。变更控制在相关模块，避免夹带全仓格式重排。
+M0 已接入工具配置、项目级检查入口和 CI 定义。`.gitattributes` 统一源码检出的 LF，保真用的 Markdown 语料按原始字节保存。工具统一处理格式，评审集中看命名、接口、状态归属、副作用和异常路径。确需局部关闭规则时，在对应位置写明原因与适用范围。变更控制在相关模块，避免夹带全仓格式重排。
 
 <a id="open-source-references"></a>
 ## 八. 开源代码参考

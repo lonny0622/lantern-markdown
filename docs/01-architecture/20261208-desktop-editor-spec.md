@@ -2,7 +2,7 @@
 
 | 状态 | 对应源码范围 | 创建日期 | 最后更新 |
 | --- | --- | --- | --- |
-| 草案，待评审 | 计划新增 `src/`、`src-tauri/`、`tests/` | 2026-12-08 | 2026-12-08 |
+| 草案，M0 启动与外观已实现 | `src/`、`src-tauri/`，后续验收放入 `tests/` | 2026-12-08 | 2026-12-08 |
 
 <a id="scope"></a>
 ## 一. 背景与目标
@@ -11,7 +11,7 @@
 
 首版覆盖单窗口多标签、打开文件或文件夹、左侧文件树与右侧文档大纲、保存及另存为、未保存关闭确认、草稿和会话恢复、浅色和深色主题、Typora 式单栏编辑、完整源码视图、代码高亮、Mermaid 与安全 HTML 预览，以及可配置的段落翻译。同步、协作、移动端及新的导出格式另行确认。首发验证暂按 macOS Apple Silicon 和 Windows 11 x64。产品需求来自本项目此前的交互 brief 与已确认的编辑方向。界面构图、组件和令牌参考[首版设计导出](../../design/README.md)。
 
-当前项目已收录规格和设计稿，准备建立新版桌面样机。可用基线是独立工作区的 0.1.6 macOS 原型与 Milkdown Kit 7.24.0 的本地小样本验证，详见[原型证据](20261208-technology-selection.md#prototype-evidence)和[原文保留验证](20261208-technology-selection.md#typora-editing)。两者分别为旧版功能证据和序列化小样本证据。新版的应用级验证见[实施与验收](#delivery)。
+新版工程的启动和外观验证见[开发计划](../06-tracking/20261208-phase-one-development-plan.md#m0)。编辑相关基线来自独立工作区的 0.1.6 macOS 原型及 Milkdown Kit 7.24.0 的本地小样本验证，详见[原型证据](20261208-technology-selection.md#prototype-evidence)和[原文保留验证](20261208-technology-selection.md#typora-editing)。新版的应用级编辑验证见[实施与验收](#delivery)。
 
 <a id="architecture"></a>
 ## 二. 整体架构与职责
@@ -40,7 +40,7 @@ Markdown 原文是持久化格式。每个标签同一时刻仅一个模式可�
 
 UTF-8 BOM、YAML front matter 和换行信息纳入原文。可视编辑时将 YAML 作为受保护的原文片段，源码模式可以查看和修改。无法安全表示的 Markdown 初次打开进入源码模式，并提示导致回退的范围。代码语言、Mermaid 和 HTML 预览按需初始化。HTML 采用允许列表过滤，Mermaid 输出作为静态图形展示。渲染失败时显示该块的源码入口，正文仍可编辑。[Milkdown 原文保留接口](https://milkdown.dev/docs/api/core#preservesourcectx-slicetype)
 
-主题默认为跟随系统，用户可选择浅色或深色。正文最大阅读宽度按设计稿确定，随窗口收缩。列表标记对齐首行，表头与数据行可辨，列宽按内容分配。宽表和长代码行在自身区域滚动。正文、代码和译文的排版规则分别定义，并共用浅色与深色主题的颜色变量。
+主题默认为跟随系统，用户可选择浅色或深色。正文最大阅读宽度按设计稿确定，随窗口收缩。列表标记对齐首行，表头与数据行可辨，列宽按内容分配。宽表和长代码行在自身区域滚动。正文、代码和译文的排版、颜色和主题应用机制见[设计体系](../02-design/20261208-design-system/README.md)。
 
 组字期间，保存、模式切换或关闭动作等待已提交文字进入编辑器状态。译文、图表和主题的外部刷新推迟到输入法组合结束后，避免更新当前编辑 DOM。应用读工作区状态时以已提交的编辑事务为准。
 
@@ -248,14 +248,25 @@ type DesktopError = {
     | "invalidInput" | "notAuthorized" | "notFound"
     | "unsupportedEncoding" | "fileConflict" | "fileInUse"
     | "targetAlreadyOpen" | "storageUnavailable" | "writeUncertain"
-    | "recoveryIncompatible" | "staleCheckpoint"
+    | "preferencesDamaged" | "recoveryIncompatible" | "staleCheckpoint" | "hostUnavailable"
     | "settingsChanged" | "credentialUnavailable"
     | "providerRejected" | "rateLimited" | "timeout" | "cancelled";
   /** 速率受限时可提供建议等待毫秒数，其他情况为空。 */
   retryAfterMs: number | null;
 };
 
-interface DesktopApi {
+interface AppearancePreferences {
+  getTheme(): Promise<Theme>;
+  setTheme(theme: Theme): Promise<void>;
+}
+
+interface DesktopHost {
+  appearance: AppearancePreferences;
+  /** 前端已准备好显示工作区后通知宿主。 */
+  showWorkspace(): Promise<void>;
+}
+
+interface DesktopApi extends AppearancePreferences {
   chooseFiles(): Promise<OpenBatch>;
   /** 系统目录选择器，用户取消时返回空值。 */
   chooseFolder(): Promise<FolderRoot | null>;
@@ -276,8 +287,6 @@ interface DesktopApi {
   /** 返回仅能展示已核对安全范围内的资源 URL。 */
   resolveLocalImage(input: { fileId: FileId; relativeRef: string }): Promise<string>;
   checkpointWorkspace(input: WorkspaceCheckpoint): Promise<{ sequence: number }>;
-  getTheme(): Promise<Theme>;
-  setTheme(theme: Theme): Promise<void>;
   getTranslationSettings(): Promise<TranslationSettings>;
   saveTranslationSettings(input: TranslationSettingsInput): Promise<TranslationSettings>;
   testTranslationSettings(input: TranslationSettingsInput): Promise<{ sample: string }>;
@@ -287,6 +296,8 @@ interface DesktopApi {
 ```
 
 ### 5.1 方法行为和错误
+
+- M0 实现 `DesktopHost`，应用层通过 `appearance` 使用两项外观方法。外观缺省为跟随系统。读取失败区分文件损坏 `preferencesDamaged`、版本不兼容 `recoveryIncompatible` 和存储不可用 `storageUnavailable`。用户选择新主题后，宿主先备份损坏的原始字节，再写入新配置。版本不兼容时保留原文件。宿主调用或回执不可用时返回 `hostUnavailable`。`showWorkspace` 仅由启动流程调用，异常时另有[宿主显示兜底](../02-design/20261208-design-system/README.md#theme-runtime)。
 
 - 打开对话框取消返回空批次，另存为取消返回 `null`。系统文件事件经 Rust 验证存在性和打开范围，`takeOpenRequests` 每次原子取走当时的积压；拉取期间的新事件触发下一次读取。窗口上的 `openRequestsAvailable` 事件由 Rust 发出，载荷为空。
 - `listFolder` 返回指定目录的直接子项，根路径可为空数组。`openFolderFile` 要求具体文件路径，执行与手动打开相同的编码检查、去重与授权。Rust 按平台校验路径各段，校验失败返回 `invalidInput`，越过授权边界返回 `notAuthorized`，已移走的路径返回 `notFound`。目录失效时保留现有标签和草稿。
@@ -302,12 +313,7 @@ interface DesktopApi {
 <a id="delivery"></a>
 ## 六. 实施顺序与验收
 
-| 顺序 | 交付物与完成条件 |
-| --- | --- |
-| 1 | 在真实 macOS 和 Windows 构建最小桌面编辑样机，用合成 Markdown 打通正文、源码、文件保存和延迟译文。按[技术选型判定条件](20261208-technology-selection.md#poc-gates)采集输入、启动和大文件数据。 |
-| 2 | 形成文件和会话服务及 IPC 契约测试。含批量打开、按需列目录、冲突、原子替换、草稿恢复、Windows 锁文件和系统打开入口。通过后接多标签、左侧文件树及其恢复。 |
-| 3 | 完成编辑交互、预览与右侧文档大纲，统一菜单及主题，接真实测试服务与系统凭据。用固定语料和延迟响应验证保真、中文输入与视觉回归。 |
-| 4 | 做签名安装包、回归矩阵和发行前验收。应用标识、最低系统版本、自动更新及旧配置兼容按发行决策单独确认。 |
+各阶段交付物、前置条件和勾选进度见[开发计划](../06-tracking/20261208-phase-one-development-plan.md#milestones)。以下场景用于验收首版产品行为，启动、输入与大文件测量沿用[技术选型判定条件](20261208-technology-selection.md#poc-gates)。
 
 | 场景 | 环境、操作与可观察验收 |
 | --- | --- |
@@ -318,7 +324,7 @@ interface DesktopApi {
 | 保存与恢复 | 使用两种系统的真实文件，另一个进程改写磁盘内容或锁住文件后保存。检查报错、原文件及草稿。中断应用再开，恢复到最近提交的会话。旧磁盘版本变化时另开恢复草稿。 |
 | 安装与资源 | 在参考设备用 Release 包统计算法预算、核对普通安装包体积与离线运行条件。安装后从系统打开 Markdown，测试升级与卸载路径。普通 Windows 包与带 WebView2 的离线包单独计量。 |
 
-目前仅有[技术选型中的原型证据和小样本结果](20261208-technology-selection.md#prototype-evidence)。表中的场景均为新版验收计划。
+表中的场景为首版产品验收计划，已核对的工程启动、主题等结果在[开发计划](../06-tracking/20261208-phase-one-development-plan.md)按阶段记录。
 
 <a id="pending"></a>
 ## 七. 待决事项

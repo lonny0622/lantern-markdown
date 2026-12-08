@@ -1,0 +1,8 @@
+* text=auto eol=lf
+
+*.icns binary
+*.ico binary
+*.png binary
+
+# Byte-fidelity fixtures carry their original line endings and BOMs.
+tests/fixtures/markdown/** -text

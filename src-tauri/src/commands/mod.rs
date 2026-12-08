@@ -1,0 +1,60 @@
+use std::sync::{
+    atomic::{AtomicBool, Ordering},
+    Arc,
+};
+
+use tauri::{State, WebviewWindow};
+
+use crate::{
+    contracts::{DesktopError, ErrorCode, Theme},
+    preferences::{PreferencesError, PreferencesStore},
+};
+
+async fn with_preferences<T: Send + 'static>(
+    store: Arc<PreferencesStore>,
+    operation: impl FnOnce(&PreferencesStore) -> Result<T, PreferencesError> + Send + 'static,
+) -> Result<T, DesktopError> {
+    let result = tauri::async_runtime::spawn_blocking(move || operation(&store))
+        .await
+        .map_err(|_| DesktopError::new(ErrorCode::HostUnavailable))?;
+
+    result.map_err(|error| {
+        let code = match error {
+            PreferencesError::StorageUnavailable => ErrorCode::StorageUnavailable,
+            PreferencesError::Damaged(_) => ErrorCode::PreferencesDamaged,
+            PreferencesError::Incompatible => ErrorCode::RecoveryIncompatible,
+        };
+        eprintln!("外观偏好失败: {code:?}");
+        DesktopError::new(code)
+    })
+}
+
+#[tauri::command]
+pub(crate) async fn get_theme(
+    store: State<'_, Arc<PreferencesStore>>,
+) -> Result<Theme, DesktopError> {
+    with_preferences(Arc::clone(&store), PreferencesStore::theme).await
+}
+
+#[tauri::command]
+pub(crate) async fn set_theme(
+    store: State<'_, Arc<PreferencesStore>>,
+    theme: Theme,
+) -> Result<(), DesktopError> {
+    with_preferences(Arc::clone(&store), move |store| store.set_theme(theme)).await
+}
+
+#[tauri::command]
+pub(crate) fn show_workspace(
+    window: WebviewWindow,
+    shown: State<'_, Arc<AtomicBool>>,
+) -> Result<(), DesktopError> {
+    window
+        .show()
+        .map_err(|_| DesktopError::new(ErrorCode::HostUnavailable))?;
+    shown.store(true, Ordering::Release);
+    if window.set_focus().is_err() {
+        eprintln!("启动窗口未获得焦点");
+    }
+    Ok(())
+}
