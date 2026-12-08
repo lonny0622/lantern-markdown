@@ -1,0 +1,457 @@
+{
+  "artboards": [
+    {
+      "file": "Main.dc.html",
+      "x": 0,
+      "y": 2500,
+      "w": 1280,
+      "h": 800,
+      "title": "First launch · empty workspace",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Tokens.dc.html",
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 2100,
+      "title": "Design tokens · light and dark"
+    },
+    {
+      "file": "Components.dc.html",
+      "x": 1520,
+      "y": 0,
+      "w": 1440,
+      "h": 2100,
+      "title": "Components · light and dark"
+    },
+    {
+      "file": "MermaidReference.dc.html",
+      "x": 3040,
+      "y": 0,
+      "w": 1440,
+      "h": 1640,
+      "title": "Reference · Mermaid diagram types"
+    },
+    {
+      "file": "CodeReference.dc.html",
+      "x": 4560,
+      "y": 0,
+      "w": 1440,
+      "h": 1400,
+      "title": "Reference · code blocks by language"
+    },
+    {
+      "file": "Workspace.dc.html",
+      "x": 1360,
+      "y": 2500,
+      "w": 1280,
+      "h": 800,
+      "title": "Workspace · both sidebars",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "WorkspaceLeftHidden.dc.html",
+      "x": 2720,
+      "y": 2500,
+      "w": 1280,
+      "h": 800,
+      "title": "Workspace · file tree hidden",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "WorkspaceRightHidden.dc.html",
+      "x": 4080,
+      "y": 2500,
+      "w": 1280,
+      "h": 800,
+      "title": "Workspace · outline hidden",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "WorkspaceNarrow.dc.html",
+      "x": 5440,
+      "y": 2500,
+      "w": 720,
+      "h": 800,
+      "title": "Workspace · narrow window (720 px)",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "WorkspaceDark.dc.html",
+      "x": 6240,
+      "y": 2500,
+      "w": 1280,
+      "h": 800,
+      "title": "Workspace · dark appearance (Windows)",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Browse.dc.html",
+      "x": 0,
+      "y": 3700,
+      "w": 1280,
+      "h": 800,
+      "title": "Browse · try folders, tabs and outline (Play)",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "NoHeadings.dc.html",
+      "x": 1360,
+      "y": 3700,
+      "w": 1280,
+      "h": 800,
+      "title": "Browse · already-open tab, no headings, unavailable folder",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "EditTable.dc.html",
+      "x": 0,
+      "y": 4900,
+      "w": 1280,
+      "h": 800,
+      "title": "Edit · table cell with table toolbar",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "EditLink.dc.html",
+      "x": 1360,
+      "y": 4900,
+      "w": 1280,
+      "h": 800,
+      "title": "Edit · link popover",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "CodeMermaid.dc.html",
+      "x": 2720,
+      "y": 4900,
+      "w": 1280,
+      "h": 800,
+      "title": "Code block, Mermaid diagram and safe HTML (Play to toggle source)",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "SourceMode.dc.html",
+      "x": 4080,
+      "y": 4900,
+      "w": 1280,
+      "h": 800,
+      "title": "Source · same location as the table",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "SourceOnly.dc.html",
+      "x": 5440,
+      "y": 4900,
+      "w": 1280,
+      "h": 800,
+      "title": "Source · document must open in source mode",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Saved.dc.html",
+      "x": 0,
+      "y": 6100,
+      "w": 1280,
+      "h": 800,
+      "title": "Save · edit saved (tab dot cleared)",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "ReformatOnSave.dc.html",
+      "x": 1360,
+      "y": 6100,
+      "w": 1280,
+      "h": 800,
+      "title": "Save · rewriting unchanged Markdown needs a decision",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "CloseUnsaved.dc.html",
+      "x": 2720,
+      "y": 6100,
+      "w": 1280,
+      "h": 800,
+      "title": "Close · unsaved tab (save, don’t save, cancel)",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "ExternalChange.dc.html",
+      "x": 4080,
+      "y": 6100,
+      "w": 1280,
+      "h": 800,
+      "title": "External change · edits preserved",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "DiskReview.dc.html",
+      "x": 5440,
+      "y": 6100,
+      "w": 1280,
+      "h": 800,
+      "title": "External change · compare with disk",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "SaveError.dc.html",
+      "x": 6800,
+      "y": 6100,
+      "w": 1280,
+      "h": 800,
+      "title": "Save failed · file unavailable (warning tab)",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Restoring.dc.html",
+      "x": 8160,
+      "y": 6100,
+      "w": 1280,
+      "h": 800,
+      "title": "Relaunch · loading",
+      "expand": "fill"
+    },
+    {
+      "file": "Restored.dc.html",
+      "x": 9520,
+      "y": 6100,
+      "w": 1280,
+      "h": 800,
+      "title": "Relaunch · restored tabs and recovered draft",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "BilingualConsent.dc.html",
+      "x": 0,
+      "y": 7300,
+      "w": 1280,
+      "h": 800,
+      "title": "Bilingual · confirm what is sent",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "BilingualProgress.dc.html",
+      "x": 1360,
+      "y": 7300,
+      "w": 1280,
+      "h": 800,
+      "title": "Bilingual · translating, with progress",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "BilingualFailed.dc.html",
+      "x": 2720,
+      "y": 7300,
+      "w": 1280,
+      "h": 800,
+      "title": "Bilingual · partial failure and retry",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "BilingualDone.dc.html",
+      "x": 4080,
+      "y": 7300,
+      "w": 1280,
+      "h": 800,
+      "title": "Bilingual · reading, turn off",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "PrefsTranslation.dc.html",
+      "x": 0,
+      "y": 8500,
+      "w": 880,
+      "h": 640,
+      "title": "Settings · translation connected",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "PrefsFailed.dc.html",
+      "x": 960,
+      "y": 8500,
+      "w": 880,
+      "h": 640,
+      "title": "Settings · connection failed",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "PrefsKeyReplace.dc.html",
+      "x": 1920,
+      "y": 8500,
+      "w": 880,
+      "h": 640,
+      "title": "Settings · replace stored key",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "PrefsKeyRemove.dc.html",
+      "x": 2880,
+      "y": 8500,
+      "w": 880,
+      "h": 640,
+      "title": "Settings · remove stored key",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "PrefsAppearance.dc.html",
+      "x": 3840,
+      "y": 8500,
+      "w": 880,
+      "h": 640,
+      "title": "Settings · appearance",
+      "expand": "fill",
+      "is_interactive": true
+    }
+  ],
+  "annotations": [
+    {
+      "id": "row0",
+      "x": 0,
+      "y": -250,
+      "w": 240,
+      "maxW": 6000,
+      "text": "Foundations",
+      "kind": "title1"
+    },
+    {
+      "id": "row1",
+      "x": 0,
+      "y": 2250,
+      "w": 240,
+      "maxW": 7520,
+      "text": "First launch and main workspace",
+      "kind": "title1"
+    },
+    {
+      "id": "flow1",
+      "x": 7600,
+      "y": 2500,
+      "w": 360,
+      "text": "Play from Welcome: any action opens the workspace. In the workspace, the title-bar icons hide and show each sidebar, the Retro tab’s dot opens the close dialog, Source and Bilingual lead to their flows, and the gear opens Settings.",
+      "size": 24,
+      "fill": "blue"
+    },
+    {
+      "id": "row2",
+      "x": 0,
+      "y": 3450,
+      "w": 240,
+      "maxW": 2640,
+      "text": "Folder browsing and outline navigation",
+      "kind": "title1"
+    },
+    {
+      "id": "flow2",
+      "x": 2720,
+      "y": 3700,
+      "w": 360,
+      "text": "Browse is live in Play: expand and collapse folders (2026 is nested), open a file, click an open file to jump to its tab, open Shared drive to see the unavailable state, open Ideas.md for an empty outline, and fold heading groups.",
+      "size": 24,
+      "fill": "blue"
+    },
+    {
+      "id": "row3",
+      "x": 0,
+      "y": 4650,
+      "w": 240,
+      "maxW": 6720,
+      "text": "Formatted editing and source mode",
+      "kind": "title1"
+    },
+    {
+      "id": "flow3",
+      "x": 6800,
+      "y": 4900,
+      "w": 360,
+      "text": "EditTable → Source → SourceMode keeps the table in view; Formatted brings you back. Code/Mermaid toggles preview and source in place. SourceOnly locks the formatted view and says why.",
+      "size": 24,
+      "fill": "blue"
+    },
+    {
+      "id": "row4",
+      "x": 0,
+      "y": 5850,
+      "w": 240,
+      "maxW": 8000,
+      "text": "Saving, closing and recovery",
+      "kind": "title1"
+    },
+    {
+      "id": "flow4",
+      "x": 10880,
+      "y": 6100,
+      "w": 360,
+      "text": "ExternalChange → Review disk version → DiskReview. ReformatOnSave appears only when saving would rewrite text the user didn’t touch.",
+      "size": 24,
+      "fill": "blue"
+    },
+    {
+      "id": "row5",
+      "x": 0,
+      "y": 7050,
+      "w": 240,
+      "maxW": 5360,
+      "text": "Bilingual reading",
+      "kind": "title1"
+    },
+    {
+      "id": "flow5",
+      "x": 5440,
+      "y": 7300,
+      "w": 360,
+      "text": "Consent → Translate document → Progress (click the progress pill) → Failed (Retry) → Done → Turn off returns to the plain workspace.",
+      "size": 24,
+      "fill": "blue"
+    },
+    {
+      "id": "row6",
+      "x": 0,
+      "y": 8250,
+      "w": 240,
+      "maxW": 4720,
+      "text": "Preferences and translation setup",
+      "kind": "title1"
+    },
+    {
+      "id": "flow6",
+      "x": 4800,
+      "y": 8500,
+      "w": 360,
+      "text": "Test connection on the connected screen shows the failure state. Replace… and Remove lead to key management; Appearance is in the side nav.",
+      "size": 24,
+      "fill": "blue"
+    }
+  ],
+  "launch": {
+    "view": "canvas"
+  }
+}
