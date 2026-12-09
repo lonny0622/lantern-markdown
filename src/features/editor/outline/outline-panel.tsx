@@ -1,4 +1,5 @@
-import { Button } from '../../../ui/primitives';
+import { NavigationScroll, stickyAncestor } from '../../../ui/navigation';
+import { Button, IconButton } from '../../../ui/primitives';
 import type { OutlineEntry } from './entries';
 
 import './outline.css';
@@ -10,6 +11,7 @@ interface OutlinePanelProps {
   current: boolean;
   collapsed: ReadonlySet<string>;
   onToggle(id: string): void;
+  collapseAll(): void;
   onNavigate(position: number): void;
 }
 
@@ -20,25 +22,28 @@ export function OutlinePanel({
   current,
   collapsed,
   onToggle,
+  collapseAll,
   onNavigate,
 }: OutlinePanelProps) {
-  function renderEntries(items: OutlineEntry[]) {
+  function renderEntries(items: OutlineEntry[], depth = 0) {
     return (
       <ul className="document-outline__list">
         {items.map((entry) => {
           const expanded = !collapsed.has(entry.id);
           return (
             <li key={entry.id}>
-              <div className="document-outline__row">
+              <div
+                className="document-outline__row"
+                {...stickyAncestor(depth, expanded && entry.children.length > 0)}
+              >
                 {entry.children.length > 0 && (
-                  <Button
+                  <IconButton
                     className="document-outline__disclosure"
-                    aria-label={`${expanded ? '收起' : '展开'} ${entry.title}`}
+                    label={`${expanded ? '收起' : '展开'} ${entry.title}`}
+                    icon={expanded ? 'chevron-down' : 'chevron-right'}
                     aria-expanded={expanded}
                     onClick={() => onToggle(entry.id)}
-                  >
-                    <span aria-hidden="true">{expanded ? '▾' : '▸'}</span>
-                  </Button>
+                  />
                 )}
                 <Button
                   className="document-outline__heading"
@@ -50,7 +55,7 @@ export function OutlinePanel({
                   {entry.title}
                 </Button>
               </div>
-              {expanded && entry.children.length > 0 && renderEntries(entry.children)}
+              {expanded && entry.children.length > 0 && renderEntries(entry.children, depth + 1)}
             </li>
           );
         })}
@@ -60,7 +65,12 @@ export function OutlinePanel({
 
   return entries.length ? (
     <nav className="document-outline" aria-label="文档标题">
-      {renderEntries(entries)}
+      {entries.some((entry) => entry.children.length > 0) && (
+        <div className="document-outline__actions">
+          <IconButton icon="collapse" label="折叠所有标题" onClick={collapseAll} />
+        </div>
+      )}
+      <NavigationScroll edge="left">{renderEntries(entries)}</NavigationScroll>
     </nav>
   ) : (
     <p>{loading ? '正在读取标题…' : '当前文档没有标题'}</p>

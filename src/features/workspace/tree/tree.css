@@ -1,39 +1,105 @@
 .file-tree {
-  display: grid;
-  gap: var(--ln-space-2);
+  display: flex;
+  min-block-size: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--ln-space-1);
 }
 
 .file-tree__actions {
   display: flex;
-  flex-wrap: wrap;
+  min-inline-size: 0;
+  flex: none;
+  align-items: center;
+  justify-content: flex-end;
   gap: var(--ln-space-1);
+  padding-inline: var(--ln-space-2);
+}
+
+.file-tree__actions strong {
+  min-inline-size: 0;
+  flex: 1;
+  overflow: hidden;
+  color: var(--ln-color-text-muted);
+  font-size: var(--ln-type-ui-label-size);
+  font-weight: var(--ln-type-ui-label-weight);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.file-tree__hint {
+  padding-inline: var(--ln-space-2);
 }
 
 .file-tree__branch {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .file-tree__branch .file-tree__branch {
-  padding-inline-start: var(--ln-space-2);
+  padding-inline-start: var(--ln-space-3);
 }
 
 .file-tree__entry {
   display: flex;
   inline-size: 100%;
+  min-block-size: var(--ln-layout-navigation-row-height);
   justify-content: flex-start;
+  gap: var(--ln-space-1);
+  padding-inline: var(--ln-space-2);
+  border-radius: var(--ln-radius-selection);
+  font-weight: var(--ln-type-ui-body-weight);
   text-align: start;
 }
 
-.file-tree__entry span:last-child,
-.file-tree > strong {
+.file-tree__entry > span:last-child {
+  min-inline-size: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.file-tree__entry[aria-current='page'] {
-  background: var(--ln-color-accent-soft);
-  color: var(--ln-color-accent-on-soft);
+.file-tree__disclosure,
+.file-tree__folder-icon,
+.file-tree__file-icon {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+
+.file-tree__disclosure {
+  inline-size: var(--ln-space-3);
+  color: var(--ln-color-text-muted);
+}
+
+.file-tree__disclosure .icon {
+  inline-size: var(--ln-space-3);
+  block-size: var(--ln-space-3);
+}
+
+.file-tree__folder-icon {
+  color: var(--ln-color-text-link);
+}
+
+.file-tree__file-icon {
+  color: var(--ln-color-text-secondary);
+}
+
+.file-tree__entry:not([aria-current='page']):disabled {
+  background: transparent;
+  color: var(--ln-color-text-body);
+}
+
+.file-tree__entry[aria-current='page'],
+.file-tree__entry[aria-current='page'] .file-tree__file-icon {
+  background: var(--ln-color-accent-fill);
+  color: var(--ln-color-accent-on-fill);
+}
+
+.file-tree__entry[aria-current='page']:focus-visible {
+  outline-offset: 1px;
 }

@@ -1,6 +1,4 @@
-import { useEffect, useRef } from 'react';
-
-import { Button } from '../../ui/primitives';
+import { Button, useModalDialog } from '../../ui/primitives';
 import type { DecisionResult, DocumentDecision } from '../commands/use-document-actions';
 
 interface DocumentDecisionProps {
@@ -24,22 +22,16 @@ function decisionResult(value: string | undefined): DecisionResult {
 }
 
 export function DocumentDecisionDialog({ decision, canSaveTab, onClose }: DocumentDecisionProps) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const element = dialog.current;
-    if (!decision || !element || element.open) return;
-    element.returnValue = '';
-    element.showModal();
-  }, [decision]);
+  const modal = useModalDialog(decision);
 
   const disk = decision?.type === 'disk-conflict' || decision?.type === 'replace';
   const review = decision?.type === 'review' || decision?.type === 'recover-source' || disk;
   return (
     <dialog
-      ref={dialog}
+      {...modal}
       className="workspace-dialog document-decision"
       aria-labelledby="document-decision-title"
-      onClose={() => onClose(decisionResult(dialog.current?.returnValue))}
+      onClose={(event) => onClose(decisionResult(event.currentTarget.returnValue))}
     >
       <h2 id="document-decision-title">{decision ? TITLES[decision.type] : ''}</h2>
       {decision?.type === 'close-tab' && <p>「{decision.title}」有未保存的修改。</p>}

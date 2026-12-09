@@ -13,6 +13,7 @@ export interface DocumentTab {
   editorVersion: number;
   visited: boolean;
   editorReady: boolean;
+  editorFailed: boolean;
   fileId: string | null;
   title: string;
   displayPath: string | null;
@@ -31,6 +32,7 @@ export interface DocumentTab {
 export interface DocumentState {
   tabs: DocumentTab[];
   activeTabId: string | null;
+  pendingTabId: string | null;
 }
 
 export interface TabBookmark {
@@ -48,6 +50,7 @@ export function fromFile(file: FileSnapshot, tabId: string = crypto.randomUUID()
     editorVersion: 0,
     visited: false,
     editorReady: false,
+    editorFailed: false,
     fileId: file.fileId,
     title: documentName(file.displayPath),
     displayPath: file.displayPath,
@@ -70,10 +73,11 @@ export function fromRestored(tab: RestoredTab): DocumentTab {
     editorVersion: 0,
     visited: false,
     editorReady: false,
+    editorFailed: false,
     fileId: tab.fileId,
     title: tab.file ? documentName(tab.file.displayPath) : tab.title,
     displayPath: tab.file?.displayPath ?? null,
-    markdown: draft?.markdown ?? tab.file?.markdown ?? null,
+    markdown: draft?.markdown ?? tab.file?.markdown ?? (!tab.fileId && !tab.issue ? '' : null),
     visualRecovery: draft?.visualRecovery,
     savedMarkdown: tab.file?.markdown ?? null,
     version: tab.file?.version ?? null,

@@ -85,7 +85,6 @@ function generateLayoutMetrics(layout) {
   const names = {
     fileTreeWidthPx: 'file-tree-width',
     outlineWidthPx: 'outline-width',
-    readingMinViewportPx: 'reading-min-inline-viewport',
     sidebarMinWidthPx: 'sidebar-min-width',
     sidebarMaxWidthPx: 'sidebar-max-width',
     sidebarEditorReservePx: 'sidebar-editor-reserve',

@@ -25,8 +25,19 @@ import {
 const MAX_WORKSPACE_TABS = 128;
 
 function selectTab(state: DocumentState, tabId: string | null): DocumentState {
+  const target = state.tabs.find((tab) => tab.tabId === tabId);
+  const hasCurrent = state.tabs.some((tab) => tab.tabId === state.activeTabId);
+  // 预先创建目标编辑器。加载期间保留当前文档的视图和滚动位置。
+  const pending =
+    hasCurrent &&
+    target &&
+    target.tabId !== state.activeTabId &&
+    target.markdown !== null &&
+    !target.editorReady &&
+    !target.editorFailed;
   return {
-    activeTabId: tabId,
+    activeTabId: pending ? state.activeTabId : tabId,
+    pendingTabId: pending ? target.tabId : null,
     tabs: state.tabs.map((tab) =>
       tab.tabId === tabId && !tab.visited ? { ...tab, visited: true } : tab,
     ),
@@ -34,7 +45,7 @@ function selectTab(state: DocumentState, tabId: string | null): DocumentState {
 }
 
 export function useDocumentSession(files: DocumentFiles) {
-  const current = useRef<DocumentState>({ tabs: [], activeTabId: null });
+  const current = useRef<DocumentState>({ tabs: [], activeTabId: null, pendingTabId: null });
   const [state, setState] = useState(current.current);
   const bookmarks = useRef(new Map<string, TabBookmark>());
   const [notice, setNotice] = useState<string | null>(null);
@@ -63,7 +74,7 @@ export function useDocumentSession(files: DocumentFiles) {
       );
       update(() =>
         selectTab(
-          { tabs: snapshot.tabs.map(fromRestored), activeTabId: null },
+          { tabs: snapshot.tabs.map(fromRestored), activeTabId: null, pendingTabId: null },
           snapshot.activeTabId,
         ),
       );
@@ -77,13 +88,23 @@ export function useDocumentSession(files: DocumentFiles) {
   );
   const setMode = useCallback(
     (tabId: string, mode: DocumentMode | null) => {
-      updateTab(tabId, (tab) => ({
-        ...tab,
-        mode: mode ?? tab.mode,
-        editorReady: mode !== null,
-      }));
+      update((present) => {
+        const tabs = present.tabs.map((tab) =>
+          tab.tabId === tabId
+            ? {
+                ...tab,
+                mode: mode ?? tab.mode,
+                editorReady: mode !== null,
+                editorFailed: mode === null,
+              }
+            : tab,
+        );
+        return present.pendingTabId === tabId
+          ? { tabs, activeTabId: tabId, pendingTabId: null }
+          : { ...present, tabs };
+      });
     },
-    [updateTab],
+    [update],
   );
 
   function addFiles(batch: OpenBatch) {
@@ -115,6 +136,29 @@ export function useDocumentSession(files: DocumentFiles) {
       return first ? selectTab({ ...present, tabs }, first) : present;
     });
     if (limitReached) setNotice(`最多打开 ${MAX_WORKSPACE_TABS} 个标签，请先关闭部分文件。`);
+  }
+
+  function addUntitled() {
+    if (current.current.tabs.length >= MAX_WORKSPACE_TABS) {
+      setNotice(`最多打开 ${MAX_WORKSPACE_TABS} 个标签，请先关闭部分文件。`);
+      return false;
+    }
+    const titles = new Set(current.current.tabs.map((tab) => tab.title));
+    let title = '未命名';
+    for (let number = 2; titles.has(title); number++) title = `未命名 ${number}`;
+    const tab = fromRestored({
+      tabId: crypto.randomUUID(),
+      title,
+      file: null,
+      fileId: null,
+      draft: null,
+      issue: null,
+      mode: null,
+      position: { offset: 0, scrollTop: 0 },
+    });
+    update((present) => selectTab({ ...present, tabs: [...present.tabs, tab] }, tab.tabId));
+    setNotice(null);
+    return true;
   }
 
   function activate(tabId: string) {
@@ -313,6 +357,7 @@ export function useDocumentSession(files: DocumentFiles) {
     busy,
     run,
     addFiles,
+    addUntitled,
     markEdited,
     setMode,
     save,

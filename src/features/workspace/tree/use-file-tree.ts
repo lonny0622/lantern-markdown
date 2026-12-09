@@ -76,5 +76,9 @@ export function useFileTree(files: DocumentFiles) {
     }
   }
 
-  return { folder, branches, restore, toggle, load };
+  function collapseAll() {
+    setFolder((previous) => previous && { ...previous, expandedDirectories: [] });
+  }
+
+  return { folder, branches, restore, toggle, load, collapseAll };
 }

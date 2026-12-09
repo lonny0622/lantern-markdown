@@ -45,11 +45,22 @@ export function useDocumentActions({
 }: DocumentActionOptions) {
   const [decision, setDecision] = useState<DocumentDecision | null>(null);
   const [switching, setSwitching] = useState(false);
-  const blocked = composing || switching || documents.busy || decision !== null;
+  const blocked =
+    composing ||
+    switching ||
+    documents.busy ||
+    documents.state.pendingTabId !== null ||
+    decision !== null;
 
   function addFiles(batch: OpenBatch) {
     freeze();
     documents.addFiles(batch);
+  }
+
+  function create() {
+    if (blocked) return false;
+    freeze();
+    return documents.addUntitled();
   }
 
   async function open() {
@@ -236,6 +247,7 @@ export function useDocumentActions({
     decision,
     resolve,
     addFiles,
+    create,
     activate,
     closeTab,
     open,

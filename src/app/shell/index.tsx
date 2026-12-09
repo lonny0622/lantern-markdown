@@ -6,7 +6,6 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
-  type MouseEvent,
 } from 'react';
 
 import { describeDocumentError, isDirty, useDocumentSession } from '../../features/documents';
@@ -20,7 +19,7 @@ import {
 } from '../../features/editor';
 import {
   TranslationConsentDialog,
-  TranslationSettingsDialog,
+  TranslationSettingsPanel,
   TranslationStatus,
 } from '../../features/translation';
 import {
@@ -42,16 +41,21 @@ import {
   type TranslationGateway,
   type WorkspaceCommand,
 } from '../../platform/contract';
-import { Button, Notice } from '../../ui/primitives';
+import { useAutoHideScrollbar } from '../../ui/navigation';
+import { Button, IconButton, Notice } from '../../ui/primitives';
 import type { Appearance } from '../appearance';
 import { useDocumentActions } from '../commands/use-document-actions';
 import { useTranslationWorkspace } from '../commands/use-translation-workspace';
-import { AppearanceDialog } from './appearance-dialog';
+import { AppearancePanel } from './appearance-dialog';
+import { DocumentControls } from './document-controls';
 import { DocumentDecisionDialog } from './document-decision';
 import { DocumentPane } from './document-pane';
+import { SettingsDialog, type SettingsPage } from './settings-dialog';
 import { useWorkspaceEvents, useWorkspaceStartup } from './use-workspace-lifecycle';
+import { Welcome } from './welcome';
 
 import './workspace.css';
+import './dialogs.css';
 
 interface WorkspaceProps {
   appearance: Appearance;
@@ -69,19 +73,19 @@ export function Workspace({
   browserPreview,
 }: WorkspaceProps) {
   const documents = useDocumentSession(files);
+  const editorScrollbar = useAutoHideScrollbar();
   const { document, state, restore, setMode, setNotice } = documents;
   const editorHosts = useRef(new Map<string, EditorSurfaceHandle>());
   const [composing, setComposing] = useState(false);
   const [previewTab, setPreviewTab] = useState<string | null>(null);
   const closing = useRef(false);
   const editorArea = useRef<HTMLElement>(null);
-  const documentToolbar = useRef<HTMLDivElement>(null);
-  const focusOpenedTreeDocument = useRef(false);
+  const focusOpenedDocument = useRef(false);
   const pendingScroll = useRef<{ tabId: string; offset: number } | null>(null);
   const frame = useRef<HTMLDivElement>(null);
-  const settings = useRef<HTMLDialogElement>(null);
+  const [appearanceOpen, setAppearanceOpen] = useState(false);
+  const [settingsBusy, setSettingsBusy] = useState(false);
   const settingsTrigger = useRef<HTMLButtonElement>(null);
-  const translationTrigger = useRef<HTMLButtonElement>(null);
   const fileTreeToggle = useRef<HTMLButtonElement>(null);
   const outlineToggle = useRef<HTMLButtonElement>(null);
   const [expanded, setExpanded] = useSidebarPreferences();
@@ -255,12 +259,15 @@ export function Workspace({
     if (
       starting ||
       actions.blocked ||
-      settings.current?.open ||
+      appearanceOpen ||
       translation.settingsOpen ||
       translation.consent
     )
       return;
     switch (command) {
+      case 'new-document':
+        createDocument();
+        break;
       case 'open-file':
         void actions.open();
         break;
@@ -302,6 +309,7 @@ export function Workspace({
       return;
     }
     const shortcuts: Readonly<Record<string, WorkspaceCommand | undefined>> = {
+      n: event.shiftKey ? undefined : 'new-document',
       o: event.shiftKey ? 'open-folder' : 'open-file',
       s: event.shiftKey ? 'save-as' : 'save',
       w: activeId && !event.shiftKey ? 'close-tab' : undefined,
@@ -343,9 +351,14 @@ export function Workspace({
       sidebars.toggle('file-tree');
   }
 
-  function openSettings(event: MouseEvent<HTMLButtonElement>) {
-    settingsTrigger.current = event.currentTarget;
-    settings.current?.showModal();
+  function selectSettings(page: SettingsPage) {
+    setAppearanceOpen(page === 'appearance');
+    if (page === 'translation') translation.openSettings();
+    else translation.closeSettings();
+  }
+
+  function createDocument() {
+    if (actions.create()) focusOpenedDocument.current = true;
   }
 
   function closeSidebar(sidebar: Sidebar) {
@@ -363,7 +376,6 @@ export function Workspace({
     revisionKey: `${document?.revision}:${document?.editorReady}`,
     editor: getEditor,
     viewport: editorArea,
-    toolbar: documentToolbar,
     visible: outlineVisible,
     composing,
   });
@@ -371,28 +383,36 @@ export function Workspace({
   async function openFromTree(entry: FolderEntry) {
     if (!tree.folder || !(await actions.openTreeFile(tree.folder.root.folderId, entry))) return;
     if (visibleOverlay === 'file-tree') {
-      focusOpenedTreeDocument.current = true;
-      sidebars.close('file-tree');
+      focusOpenedDocument.current = true;
+      if (!documents.getState().pendingTabId) sidebars.close('file-tree');
     }
   }
 
-  const focusEditorAfterOverlay = useEffectEvent(() => {
-    if (visibleOverlay || !focusOpenedTreeDocument.current) return;
-    focusOpenedTreeDocument.current = false;
-    getEditor()?.focus();
+  const focusNewEditor = useEffectEvent(() => {
+    if (state.pendingTabId || !focusOpenedDocument.current) return;
+    if (visibleOverlay === 'file-tree') {
+      sidebars.close('file-tree');
+      return;
+    }
+    const editor = getEditor();
+    if (visibleOverlay) return;
+    focusOpenedDocument.current = false;
+    if (editor?.ready()) editor.focus();
   });
 
   useLayoutEffect(() => {
-    focusEditorAfterOverlay();
-  }, [visibleOverlay, activeId]);
+    focusNewEditor();
+  }, [visibleOverlay, activeId, document?.editorReady, state.pendingTabId]);
 
   function renderSidebar(sidebar: Sidebar) {
     const isOverlay = visibleOverlay === sidebar;
-    if (!isOverlay && !sidebars.inline[sidebar]) return null;
     return (
       <SidebarPanel
         sidebar={sidebar}
-        overlay={isOverlay}
+        overlay={!sidebars.canInline[sidebar]}
+        visible={isOverlay || sidebars.inline[sidebar]}
+        size={sidebars.sizes[sidebar]}
+        onResize={(widthPx) => sidebars.resize(sidebar, widthPx)}
         trigger={sidebar === 'file-tree' ? fileTreeToggle : outlineToggle}
         close={() => sidebars.close(sidebar)}
       >
@@ -412,6 +432,7 @@ export function Workspace({
             current={outline.current}
             collapsed={outline.collapsed}
             onToggle={outline.toggle}
+            collapseAll={outline.collapseAll}
             onNavigate={(position) => {
               if (outline.navigate(position) && isOverlay) closeSidebar('outline');
             }}
@@ -424,224 +445,230 @@ export function Workspace({
   const openLabel = browserPreview ? '打开样例' : '打开文件';
   const saveDisabled = !document?.editorReady || actions.blocked;
 
+  const settingsPage = translation.settingsOpen
+    ? 'translation'
+    : appearanceOpen
+      ? 'appearance'
+      : null;
+  const folderName = document?.displayPath?.split(/[\\/]/).at(-2);
+  const saveStatus = documents.dirty ? '未保存' : document?.fileId ? '已保存' : '新建文档';
+
   return (
     <div className="workspace" ref={frame}>
-      <header className="workspace__toolbar">
-        <div className="workspace__identity">
-          <span className="lantern-mark" aria-hidden="true" />
-          <span>灯下 Markdown</span>
-        </div>
-        <nav aria-label="工作区" className="workspace__actions">
-          <Button
-            ref={fileTreeToggle}
-            aria-controls={treeVisible ? 'workspace-file-tree' : undefined}
-            aria-expanded={treeVisible}
-            onClick={() => sidebars.toggle('file-tree')}
-          >
-            {SIDEBAR_LABELS['file-tree']}
-          </Button>
-          <Button
-            ref={outlineToggle}
-            aria-controls={outlineVisible ? 'workspace-outline' : undefined}
-            aria-expanded={outlineVisible}
-            onClick={() => sidebars.toggle('outline')}
-          >
-            {SIDEBAR_LABELS.outline}
-          </Button>
-          {translationGateway && (
-            <Button ref={translationTrigger} onClick={translation.openSettings}>
-              翻译设置
-            </Button>
-          )}
-          <Button onClick={openSettings}>外观</Button>
-        </nav>
-      </header>
-
-      <DocumentTabs
-        tabs={state.tabs.map((tab) => ({ ...tab, dirty: isDirty(tab) }))}
-        activeTabId={activeId}
-        disabled={actions.blocked}
-        activate={actions.activate}
-        close={actions.closeTab}
-      />
-
       <div className="workspace__body">
-        {visibleOverlay && (
-          <button
-            type="button"
-            className="workspace__dismiss-overlay"
-            aria-label={`关闭${SIDEBAR_LABELS[visibleOverlay]}`}
-            tabIndex={-1}
-            onClick={() => closeSidebar(visibleOverlay)}
-          />
-        )}
-        {renderSidebar('file-tree')}
-        <main
-          className="workspace__editor"
-          aria-label="编辑区"
-          ref={editorArea}
-          onScroll={() => {
-            request();
-            outline.locate();
-          }}
-          inert={visibleOverlay !== null}
-        >
-          {document ? (
-            <>
-              <div className="workspace__document-toolbar" ref={documentToolbar}>
-                <span
-                  className="workspace__filename"
-                  title={document.displayPath ?? document.title}
-                >
-                  {document.title}
-                  {documents.dirty ? ' · 未保存' : ''}
-                  {document.restored ? ' · 已恢复草稿' : ''}
-                </span>
-                <Button onClick={() => void actions.open()} disabled={actions.blocked}>
-                  {openLabel}
-                </Button>
-                <Button onClick={() => void actions.switchMode()} disabled={saveDisabled}>
-                  {activeMode === 'source' ? '可视编辑' : '查看源码'}
-                </Button>
-                <Button
-                  variant="primary"
-                  onClick={() => actions.saveActive()}
-                  disabled={saveDisabled}
-                >
-                  保存
-                </Button>
-                <Button onClick={() => actions.saveActive(true)} disabled={saveDisabled}>
-                  另存为
-                </Button>
-                {activeMode === 'visual' && (
-                  <Button
-                    onMouseDown={(event) => event.preventDefault()}
-                    onClick={() => getEditor()?.insertTable()}
-                    disabled={saveDisabled}
-                  >
-                    插入表格
-                  </Button>
-                )}
-                {activeMode === 'source' && (
-                  <Button
-                    aria-expanded={previewTab === activeId}
-                    onClick={() => setPreviewTab(previewTab === activeId ? null : activeId)}
-                  >
-                    图表与 HTML
-                  </Button>
-                )}
-                {activeMode === 'visual' && translationGateway && (
-                  <Button
-                    onClick={translation.toggle}
-                    disabled={saveDisabled}
-                    aria-pressed={translation.enabled}
-                  >
-                    {translation.enabled ? '关闭双语' : '开启双语'}
-                  </Button>
-                )}
-              </div>
-              {documents.notice && (
-                <Notice kind="error">
-                  {documents.notice}{' '}
-                  {document.fileId && (
-                    <Button onClick={() => void actions.reviewDisk()} disabled={actions.blocked}>
-                      核对磁盘版本
-                    </Button>
-                  )}
-                </Notice>
-              )}
-              <div
-                className="workspace__document"
-                role="tabpanel"
-                id="active-document"
-                aria-labelledby={`tab-${document.tabId}`}
-              >
-                {document.issue && (
-                  <Notice kind="info">{describeDocumentError(document.issue)}</Notice>
-                )}
-                {state.tabs
-                  .filter((tab) => tab.visited)
-                  .map((tab) => (
-                    <DocumentPane
-                      key={`${tab.tabId}:${tab.editorVersion}`}
-                      tab={tab}
-                      active={tab.tabId === activeId}
-                      register={register}
-                      markEdited={documents.markEdited}
-                      modeChanged={modeChanged}
-                      compositionChanged={compositionChanged}
-                    />
-                  ))}
-                {activeMode === 'source' && previewTab === activeId && (
-                  <SourcePreview
-                    key={activeId}
-                    revision={document.revision}
-                    composing={composing}
-                    readMarkdown={() => getEditor()?.capture()?.markdown ?? null}
-                  />
-                )}
-                {translation.current && (
-                  <TranslationStatus
-                    status={translation.current}
-                    composing={composing}
-                    retry={translation.retryFailed}
-                  />
-                )}
-              </div>
-            </>
-          ) : (
-            <div className="workspace__reading">
-              <section className="empty-workspace" aria-labelledby="workspace-title">
-                <span className="lantern-mark lantern-mark--large" aria-hidden="true" />
-                <h1 id="workspace-title">灯下 Markdown</h1>
-                <p>{starting ? '正在恢复工作区…' : '未打开文档'}</p>
-                <Button
-                  variant="primary"
-                  onClick={() => void actions.open()}
-                  disabled={starting || actions.blocked}
-                >
-                  {openLabel}
-                </Button>
-                <Button onClick={() => void chooseFolder()} disabled={starting || actions.blocked}>
-                  打开文件夹
-                </Button>
-                {documents.notice && <Notice kind="error">{documents.notice}</Notice>}
-              </section>
-            </div>
-          )}
-        </main>
-        {renderSidebar('outline')}
-      </div>
-      <footer className="workspace__status">
-        <span>
-          {activeMode === 'visual'
-            ? '可视编辑'
-            : activeMode === 'source'
-              ? 'Markdown 源码'
-              : '空工作区'}
-        </span>
-        <span>{theme.effective === 'dark' ? '深色' : '浅色'}</span>
-      </footer>
-      <AppearanceDialog
-        dialog={settings}
-        appearance={appearance}
-        state={theme}
-        onClose={() => settingsTrigger.current?.focus()}
-      />
-      {translation.settingsOpen && translationGateway && (
-        <TranslationSettingsDialog
-          key={translation.settings ? 'ready' : 'reading'}
-          gateway={translationGateway}
-          settings={translation.settings}
-          error={translation.error}
-          retry={translation.retry}
-          onSave={translation.apply}
-          onClose={() => {
-            translation.closeSettings();
-            translationTrigger.current?.focus();
+        <button
+          type="button"
+          className="workspace__dismiss-overlay"
+          aria-label={visibleOverlay ? `关闭${SIDEBAR_LABELS[visibleOverlay]}` : undefined}
+          data-visible={visibleOverlay !== null || undefined}
+          aria-hidden={visibleOverlay === null || undefined}
+          tabIndex={-1}
+          onClick={() => {
+            if (visibleOverlay) closeSidebar(visibleOverlay);
           }}
         />
-      )}
+        {renderSidebar('file-tree')}
+        <section className="workspace__center" aria-label="工作区">
+          <header className="workspace__toolbar">
+            <IconButton
+              ref={fileTreeToggle}
+              icon="file-tree"
+              label="文件树"
+              aria-controls={treeVisible ? 'workspace-file-tree' : undefined}
+              aria-expanded={treeVisible}
+              onClick={() => sidebars.toggle('file-tree')}
+            />
+            <div className="workspace__identity">
+              <span
+                className="workspace__filename"
+                title={document?.displayPath ?? document?.title}
+              >
+                {document?.title ?? '灯下 Markdown'}
+              </span>
+              {document && (
+                <span className="workspace__crumb">
+                  {document.restored
+                    ? '已恢复草稿'
+                    : folderName || (!document.fileId ? '未存到磁盘' : '')}
+                </span>
+              )}
+            </div>
+            {document && (
+              <div className="workspace__document-actions" inert={visibleOverlay !== null}>
+                <DocumentControls
+                  mode={activeMode ?? null}
+                  disabled={saveDisabled}
+                  open={() => void actions.open()}
+                  openFolder={() => void chooseFolder()}
+                  save={() => actions.saveActive()}
+                  saveAs={() => actions.saveActive(true)}
+                  switchMode={() => void actions.switchMode()}
+                  insertTable={() => getEditor()?.insertTable()}
+                  preview={{
+                    visible: previewTab === activeId,
+                    toggle: () => setPreviewTab(previewTab === activeId ? null : activeId),
+                  }}
+                  bilingual={
+                    translationGateway
+                      ? {
+                          enabled: translation.enabled,
+                          toggle: (button) => {
+                            settingsTrigger.current = button;
+                            translation.toggle();
+                          },
+                        }
+                      : undefined
+                  }
+                />
+              </div>
+            )}
+            <IconButton
+              icon="settings"
+              label="设置"
+              onClick={(event) => {
+                settingsTrigger.current = event.currentTarget;
+                selectSettings('appearance');
+              }}
+            />
+            <IconButton
+              ref={outlineToggle}
+              icon="outline"
+              label="大纲"
+              aria-controls={outlineVisible ? 'workspace-outline' : undefined}
+              aria-expanded={outlineVisible}
+              onClick={() => sidebars.toggle('outline')}
+            />
+          </header>
+          <div className="workspace__editing" inert={visibleOverlay !== null}>
+            <DocumentTabs
+              tabs={state.tabs.map((tab) => ({ ...tab, dirty: isDirty(tab) }))}
+              activeTabId={activeId}
+              disabled={actions.blocked}
+              activate={actions.activate}
+              close={actions.closeTab}
+              create={createDocument}
+            />
+            {translation.current && (
+              <TranslationStatus
+                status={translation.current}
+                composing={composing}
+                retry={translation.retryFailed}
+              />
+            )}
+            <main
+              className="workspace__editor auto-scrollbar"
+              aria-label="编辑区"
+              aria-busy={state.pendingTabId !== null}
+              ref={editorArea}
+              {...editorScrollbar}
+              onScroll={(event) => {
+                editorScrollbar.onScroll(event);
+                request();
+                outline.locate();
+              }}
+            >
+              {document ? (
+                <>
+                  {documents.notice && (
+                    <Notice kind="error">
+                      {documents.notice}{' '}
+                      {document.fileId && (
+                        <Button
+                          onClick={() => void actions.reviewDisk()}
+                          disabled={actions.blocked}
+                        >
+                          核对磁盘版本
+                        </Button>
+                      )}
+                    </Notice>
+                  )}
+                  <div
+                    className="workspace__document"
+                    role="tabpanel"
+                    id="active-document"
+                    aria-labelledby={`tab-${document.tabId}`}
+                    inert={state.pendingTabId !== null}
+                  >
+                    {document.issue && (
+                      <Notice kind="info">{describeDocumentError(document.issue)}</Notice>
+                    )}
+                    {state.tabs
+                      .filter((tab) => tab.visited)
+                      .map((tab) => (
+                        <DocumentPane
+                          key={`${tab.tabId}:${tab.editorVersion}`}
+                          tab={tab}
+                          active={tab.tabId === activeId}
+                          register={register}
+                          markEdited={documents.markEdited}
+                          modeChanged={modeChanged}
+                          compositionChanged={compositionChanged}
+                        />
+                      ))}
+                    {activeMode === 'source' && previewTab === activeId && (
+                      <SourcePreview
+                        key={activeId}
+                        revision={document.revision}
+                        composing={composing}
+                        readMarkdown={() => getEditor()?.capture()?.markdown ?? null}
+                      />
+                    )}
+                  </div>
+                </>
+              ) : (
+                <div className="workspace__reading">
+                  <Welcome
+                    starting={starting}
+                    disabled={actions.blocked}
+                    openLabel={openLabel}
+                    notice={documents.notice}
+                    create={createDocument}
+                    open={() => void actions.open()}
+                    openFolder={() => void chooseFolder()}
+                  />
+                </div>
+              )}
+            </main>
+            {document && (
+              <footer className="workspace__status">
+                <span data-state={documents.dirty ? 'dirty' : undefined}>
+                  <span className="workspace__status-dot" />
+                  {saveStatus}
+                </span>
+                <span>
+                  {activeMode === 'source' ? 'Markdown 源码' : 'Markdown'}{' '}
+                  <span aria-hidden="true">·</span> UTF-8
+                </span>
+              </footer>
+            )}
+          </div>
+        </section>
+        {renderSidebar('outline')}
+      </div>
+      <SettingsDialog
+        page={settingsPage}
+        busy={settingsBusy}
+        hasTranslation={!!translationGateway}
+        selectPage={selectSettings}
+        onClose={() => {
+          setAppearanceOpen(false);
+          translation.closeSettings();
+          settingsTrigger.current?.focus();
+        }}
+      >
+        {settingsPage === 'appearance' && <AppearancePanel appearance={appearance} state={theme} />}
+        {settingsPage === 'translation' && translationGateway && (
+          <TranslationSettingsPanel
+            key={translation.settings ? 'ready' : 'reading'}
+            gateway={translationGateway}
+            settings={translation.settings}
+            error={translation.error}
+            retry={translation.retry}
+            onSave={translation.apply}
+            onBusyChange={setSettingsBusy}
+          />
+        )}
+      </SettingsDialog>
       {translation.consent && translation.settings && (
         <TranslationConsentDialog
           destination={translation.settings.baseUrl}
@@ -651,7 +678,7 @@ export function Workspace({
       )}
       <DocumentDecisionDialog
         decision={actions.decision}
-        canSaveTab={document?.editorReady ?? false}
+        canSaveTab={state.pendingTabId === null && (document?.editorReady ?? false)}
         onClose={actions.resolve}
       />
     </div>

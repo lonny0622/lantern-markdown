@@ -1,7 +1,5 @@
-import type { RefObject } from 'react';
-
 import type { Theme } from '../../platform/contract';
-import { Button, Notice, TextInput } from '../../ui/primitives';
+import { Button, Notice } from '../../ui/primitives';
 import type { Appearance } from '../appearance';
 
 type AppearanceState = ReturnType<Appearance['getSnapshot']>;
@@ -12,11 +10,9 @@ const CHOICES: ReadonlyArray<{ value: Theme; label: string; description: string 
   { value: 'system', label: '跟随系统', description: '随系统外观变化' },
 ];
 
-interface AppearanceDialogProps {
-  dialog: RefObject<HTMLDialogElement | null>;
+interface AppearancePanelProps {
   appearance: Appearance;
   state: AppearanceState;
-  onClose: () => void;
 }
 
 function describeIssue(issue: NonNullable<AppearanceState['issue']>): string {
@@ -34,22 +30,9 @@ function describeIssue(issue: NonNullable<AppearanceState['issue']>): string {
   }
 }
 
-export function AppearanceDialog({ dialog, appearance, state, onClose }: AppearanceDialogProps) {
+export function AppearancePanel({ appearance, state }: AppearancePanelProps) {
   return (
-    <dialog
-      className="workspace-dialog appearance"
-      ref={dialog}
-      aria-labelledby="appearance-title"
-      onClose={onClose}
-    >
-      <div className="appearance__heading">
-        <h2 id="appearance-title">外观设置</h2>
-        <form method="dialog">
-          <Button type="submit" variant="outline">
-            完成
-          </Button>
-        </form>
-      </div>
+    <>
       <fieldset
         className="appearance__choices"
         disabled={state.isReading || state.issue?.code === 'recoveryIncompatible'}
@@ -72,6 +55,11 @@ export function AppearanceDialog({ dialog, appearance, state, onClose }: Appeara
                 checked={state.choice === value}
                 onChange={() => appearance.select(value)}
               />
+              <span
+                className="appearance__sample"
+                data-preview-theme={value === 'system' ? state.effective : value}
+                aria-hidden="true"
+              />
               <span>
                 <strong>{label}</strong>
                 <small>{description}</small>
@@ -80,10 +68,6 @@ export function AppearanceDialog({ dialog, appearance, state, onClose }: Appeara
           ))}
         </div>
       </fieldset>
-      <label className="appearance__preview">
-        <span>输入预览</span>
-        <TextInput placeholder="试输入中文或 Markdown" />
-      </label>
       <div aria-live="polite">
         {state.issue ? (
           <Notice kind="error">
@@ -96,14 +80,10 @@ export function AppearanceDialog({ dialog, appearance, state, onClose }: Appeara
               重试
             </Button>
           </Notice>
-        ) : (
-          <Notice>
-            {state.isSaving
-              ? '正在保存外观…'
-              : `当前使用${state.effective === 'dark' ? '深色' : '浅色'}外观`}
-          </Notice>
-        )}
+        ) : state.isSaving ? (
+          <Notice>正在保存外观…</Notice>
+        ) : null}
       </div>
-    </dialog>
+    </>
   );
 }

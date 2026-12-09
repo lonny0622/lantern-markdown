@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 
 import {
   toDesktopError,
@@ -19,18 +19,17 @@ interface Props {
   error: DesktopError | null;
   retry(): void;
   onSave(settings: TranslationSettings): void;
-  onClose(): void;
+  onBusyChange(busy: boolean): void;
 }
 
-export function TranslationSettingsDialog({
+export function TranslationSettingsPanel({
   gateway,
   settings,
   error,
   retry,
   onSave,
-  onClose,
+  onBusyChange,
 }: Props) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ text: string; error?: boolean } | null>(null);
   const [clearKey, setClearKey] = useState(false);
@@ -40,8 +39,6 @@ export function TranslationSettingsDialog({
     targetLanguage: settings?.targetLanguage ?? '简体中文',
   }));
   const keyField = useRef<HTMLInputElement>(null);
-
-  useEffect(() => dialog.current?.showModal(), []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -61,6 +58,7 @@ export function TranslationSettingsDialog({
           : { action: 'keep' },
     };
     setBusy(true);
+    onBusyChange(true);
     setNotice(null);
     try {
       if (testing) {
@@ -70,7 +68,8 @@ export function TranslationSettingsDialog({
         const saved = await gateway.saveSettings(input);
         if (keyField.current) keyField.current.value = '';
         setClearKey(false);
-        setConfig(saved);
+        const { baseUrl, model, targetLanguage } = saved;
+        setConfig({ baseUrl, model, targetLanguage });
         onSave(saved);
         setNotice({ text: '翻译设置已保存。' });
       }
@@ -78,20 +77,12 @@ export function TranslationSettingsDialog({
       setNotice({ text: describeTranslationError(toDesktopError(reason)), error: true });
     } finally {
       setBusy(false);
+      onBusyChange(false);
     }
   }
 
   return (
-    <dialog
-      className="workspace-dialog translation-settings"
-      ref={dialog}
-      aria-labelledby="translation-settings-title"
-      onCancel={(event) => {
-        if (busy) event.preventDefault();
-      }}
-      onClose={onClose}
-    >
-      <h2 id="translation-settings-title">AI 翻译设置</h2>
+    <div className="translation-settings">
       <p>开启段落双语后，当前文档的可翻译段落会发送至所配置的接口。测试连接使用固定样例。</p>
       {!settings ? (
         <Notice kind={error ? 'error' : 'info'}>
@@ -101,7 +92,7 @@ export function TranslationSettingsDialog({
       ) : (
         <form onSubmit={(event) => void submit(event)}>
           <fieldset disabled={busy}>
-            <label>
+            <label className="translation-settings__endpoint">
               <span>接口地址</span>
               <TextInput
                 name="baseUrl"
@@ -131,7 +122,7 @@ export function TranslationSettingsDialog({
                 }
               />
             </label>
-            <label>
+            <label className="translation-settings__credential">
               <span>API Key</span>
               <TextInput
                 name="apiKey"
@@ -141,6 +132,7 @@ export function TranslationSettingsDialog({
                 disabled={clearKey}
                 placeholder={settings.hasCredential ? '已关联钥匙串 · 留空保留' : '存入系统钥匙串'}
               />
+              <small>API Key 存于系统钥匙串。更换接口地址后需重新关联。</small>
             </label>
             {settings.hasCredential && (
               <label className="translation-settings__checkbox">
@@ -169,9 +161,6 @@ export function TranslationSettingsDialog({
       <div aria-live="polite">
         {notice && <Notice kind={notice.error ? 'error' : 'info'}>{notice.text}</Notice>}
       </div>
-      <Button disabled={busy} onClick={() => dialog.current?.close()}>
-        完成
-      </Button>
-    </dialog>
+    </div>
   );
 }

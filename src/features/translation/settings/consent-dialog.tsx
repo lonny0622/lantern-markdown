@@ -1,6 +1,4 @@
-import { useEffect, useRef } from 'react';
-
-import { Button } from '../../../ui/primitives';
+import { Button, useModalDialog } from '../../../ui/primitives';
 
 export function TranslationConsentDialog({
   destination,
@@ -11,15 +9,14 @@ export function TranslationConsentDialog({
   onConfirm(): void;
   onClose(): void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => dialog.current?.showModal(), []);
+  const modal = useModalDialog(true);
   return (
     <dialog
-      ref={dialog}
+      {...modal}
       className="workspace-dialog translation-settings"
       aria-labelledby="translation-consent-title"
-      onClose={() => {
-        if (dialog.current?.returnValue === 'enable') onConfirm();
+      onClose={(event) => {
+        if (event.currentTarget.returnValue === 'enable') onConfirm();
         onClose();
       }}
     >

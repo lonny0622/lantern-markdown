@@ -9,7 +9,6 @@ interface OutlineOptions {
   revisionKey: string;
   editor: () => EditorSurfaceHandle | null;
   viewport: RefObject<HTMLElement | null>;
-  toolbar: RefObject<HTMLElement | null>;
   visible: boolean;
   composing: boolean;
 }
@@ -26,7 +25,6 @@ export function useDocumentOutline({
   revisionKey,
   editor,
   viewport,
-  toolbar,
   visible,
   composing,
 }: OutlineOptions) {
@@ -58,9 +56,7 @@ export function useDocumentOutline({
   }, [tabId, documentKey, revisionKey, visible, composing]);
 
   function topOfReadingArea() {
-    return (
-      (viewport.current?.getBoundingClientRect().top ?? 0) + (toolbar.current?.offsetHeight ?? 0)
-    );
+    return viewport.current?.getBoundingClientRect().top ?? 0;
   }
 
   function locate() {
@@ -112,6 +108,20 @@ export function useDocumentOutline({
     });
   }
 
+  function collapseAll() {
+    if (!tabId) return;
+    const groups = new Set<string>();
+    const collect = (items: typeof entries) => {
+      for (const entry of items) {
+        if (!entry.children.length) continue;
+        groups.add(entry.id);
+        collect(entry.children);
+      }
+    };
+    collect(entries);
+    setCollapsed((previous) => new Map(previous).set(tabId, groups));
+  }
+
   return {
     entries,
     loading: !currentTitleIndex,
@@ -121,5 +131,6 @@ export function useDocumentOutline({
     navigate,
     locate,
     toggle,
+    collapseAll,
   };
 }

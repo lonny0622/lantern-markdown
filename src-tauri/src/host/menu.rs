@@ -4,6 +4,7 @@ use tauri::{
 };
 
 const ACTIONS: &[(&str, &str, &str)] = &[
+    ("new-document", "新建文档", "CmdOrCtrl+N"),
     ("open-file", "打开文件…", "CmdOrCtrl+O"),
     ("open-folder", "打开文件夹…", "CmdOrCtrl+Shift+O"),
     ("save", "保存", "CmdOrCtrl+S"),

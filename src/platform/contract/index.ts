@@ -204,6 +204,7 @@ export interface ReplaceFileInput {
 }
 
 const WORKSPACE_COMMANDS = [
+  'new-document',
   'open-file',
   'open-folder',
   'save',

@@ -1,7 +1,16 @@
-import { useLayoutEffect, useRef, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+import {
+  useLayoutEffect,
+  useRef,
+  type CSSProperties,
+  type KeyboardEvent,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 
-import { Button } from '../../../ui/primitives';
-import type { Sidebar } from './sidebar-layout';
+import type { Sidebar, SidebarSize } from './sidebar-layout';
+import { SidebarSeparator } from './sidebar-separator';
+
+import './sidebar.css';
 
 export const SIDEBAR_LABELS: Record<Sidebar, string> = {
   'file-tree': '文件树',
@@ -12,25 +21,35 @@ interface SidebarPanelProps {
   sidebar: Sidebar;
   children?: ReactNode;
   overlay: boolean;
+  visible: boolean;
+  size: SidebarSize;
+  onResize(widthPx: number): void;
   close: () => void;
   trigger: RefObject<HTMLButtonElement | null>;
 }
 
-export function SidebarPanel({ sidebar, overlay, close, trigger, children }: SidebarPanelProps) {
+export function SidebarPanel({
+  sidebar,
+  overlay,
+  visible,
+  size,
+  onResize,
+  close,
+  trigger,
+  children,
+}: SidebarPanelProps) {
+  const slot = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLElement>(null);
-  const closer = useRef<HTMLButtonElement>(null);
-  useLayoutEffect(() => {
-    if (overlay) closer.current?.focus();
-  }, [overlay]);
-
+  const label = SIDEBAR_LABELS[sidebar];
+  const panelId = `workspace-${sidebar}`;
   useLayoutEffect(() => {
     const element = panel.current;
-    const opener = trigger.current;
-    return () => {
-      // 缩放让侧栏卸载时，只归还该侧栏原先持有的焦点。
-      if (element?.contains(document.activeElement)) opener?.focus();
-    };
-  }, [trigger]);
+    if (!element) return;
+    // 保留 DOM 完成退出过渡。失去可见性时立即归还焦点并停用交互。
+    if (!visible && slot.current?.contains(document.activeElement)) trigger.current?.focus();
+    element.inert = !visible;
+    if (visible && overlay) element.focus({ preventScroll: true });
+  }, [overlay, trigger, visible]);
 
   function closeAndRestoreFocus() {
     close();
@@ -45,24 +64,37 @@ export function SidebarPanel({ sidebar, overlay, close, trigger, children }: Sid
   }
 
   return (
-    <aside
-      ref={panel}
-      id={`workspace-${sidebar}`}
-      className={`sidebar sidebar--${sidebar}${overlay ? ' sidebar--overlay' : ''}`}
-      aria-label={SIDEBAR_LABELS[sidebar]}
+    <div
+      ref={slot}
+      className={`sidebar-slot sidebar-slot--${sidebar}`}
+      style={{ '--sidebar-saved-width': `${size.widthPx}px` } as CSSProperties}
+      data-open={visible || undefined}
+      data-overlay={overlay || undefined}
       onKeyDown={handleKey}
     >
-      <div className="sidebar__heading">
-        <h2>{SIDEBAR_LABELS[sidebar]}</h2>
-        <Button
-          ref={closer}
-          onClick={closeAndRestoreFocus}
-          aria-label={`收起${SIDEBAR_LABELS[sidebar]}`}
-        >
-          收起
-        </Button>
-      </div>
-      {children ?? <p>打开文档后显示标题索引</p>}
-    </aside>
+      <aside
+        ref={panel}
+        id={panelId}
+        className="sidebar"
+        aria-label={label}
+        aria-hidden={!visible || undefined}
+        tabIndex={-1}
+      >
+        <div className="sidebar__heading">
+          <h2>{label}</h2>
+        </div>
+        {children ?? <p>打开文档后显示标题索引</p>}
+      </aside>
+      {visible && (
+        <SidebarSeparator
+          slot={slot}
+          panelId={panelId}
+          label={`调整${label}宽度`}
+          edge={sidebar === 'file-tree' ? 'right' : 'left'}
+          size={size}
+          onResize={onResize}
+        />
+      )}
+    </div>
   );
 }

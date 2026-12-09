@@ -1,3 +1,4 @@
+.translation-settings,
 .translation-settings form,
 .translation-settings fieldset,
 .translation-settings fieldset label {
@@ -6,10 +7,21 @@
   min-inline-size: 0;
 }
 
+.translation-settings {
+  gap: var(--ln-space-4);
+}
+
 .translation-settings fieldset {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   margin: 0;
   padding: 0;
   border: 0;
+}
+
+.translation-settings__endpoint,
+.translation-settings__credential,
+.translation-settings__checkbox {
+  grid-column: 1 / -1;
 }
 
 .translation-settings .translation-settings__checkbox {
@@ -17,19 +29,30 @@
   align-items: center;
 }
 
-.translation-settings p {
+.translation-settings :is(p, small) {
+  color: var(--ln-color-text-secondary);
   overflow-wrap: anywhere;
+}
+
+.translation-settings .text-input {
+  inline-size: 100%;
 }
 
 .translation-status {
   display: flex;
-  inline-size: 100%;
-  flex-wrap: wrap;
+  flex: none;
   align-items: center;
   gap: var(--ln-space-2);
-  margin-block-start: var(--ln-space-3);
-  padding: var(--ln-space-3);
-  border-radius: var(--ln-radius-control);
-  background: var(--ln-color-surface-translation);
-  color: var(--ln-color-text-translation);
+  padding: var(--ln-space-1) var(--ln-space-3);
+  border-block-end: 1px solid var(--ln-color-border-subtle);
+  background: var(--ln-color-accent-soft);
+  color: var(--ln-color-accent-on-soft);
+}
+
+.translation-status output {
+  min-inline-size: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

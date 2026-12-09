@@ -1,10 +1,17 @@
-import { useLayoutEffect, useState, type RefObject } from 'react';
+import {
+  useLayoutEffect,
+  useState,
+  type Dispatch,
+  type RefObject,
+  type SetStateAction,
+} from 'react';
 
 import {
+  DEFAULT_SIDEBAR_WIDTHS,
   getInlineSidebars,
   getSidebarCapacity,
+  getSidebarSizes,
   type Sidebar,
-  type SidebarCapacity,
   type SidebarPreferences,
 } from './sidebar-layout';
 
@@ -17,23 +24,27 @@ export function useSidebarPreferences(
 export function useSidebarLayout(
   frame: RefObject<HTMLElement | null>,
   expanded: SidebarPreferences,
-  setExpanded: (preferences: SidebarPreferences) => void,
+  setExpanded: Dispatch<SetStateAction<SidebarPreferences>>,
 ) {
-  const [capacity, setCapacity] = useState<SidebarCapacity>('overlay');
+  const [windowWidthPx, setWindowWidthPx] = useState(0);
+  const [widths, setWidths] = useState(DEFAULT_SIDEBAR_WIDTHS);
   const [requestedOverlay, setRequestedOverlay] = useState<Sidebar | null>(null);
 
   useLayoutEffect(() => {
     const element = frame.current;
     if (!element) return;
-    setCapacity(getSidebarCapacity(element.clientWidth));
+    setWindowWidthPx(element.clientWidth);
     const observer = new ResizeObserver(([measurement]) => {
-      if (measurement) setCapacity(getSidebarCapacity(measurement.contentRect.width));
+      if (measurement) setWindowWidthPx(measurement.contentRect.width);
     });
     observer.observe(element);
     return () => observer.disconnect();
   }, [frame]);
 
+  const capacity = getSidebarCapacity(windowWidthPx);
   const inline = getInlineSidebars(capacity, expanded);
+  const canInline = getInlineSidebars(capacity, { 'file-tree': true, outline: true });
+  const sizes = getSidebarSizes(windowWidthPx, canInline, inline, widths);
   const overlayHasInlineSpace =
     requestedOverlay !== null &&
     getInlineSidebars(capacity, { ...expanded, [requestedOverlay]: true })[requestedOverlay];
@@ -44,7 +55,7 @@ export function useSidebarLayout(
   }, [overlayHasInlineSpace]);
 
   function close(sidebar: Sidebar) {
-    if (inline[sidebar]) setExpanded({ ...expanded, [sidebar]: false });
+    if (inline[sidebar]) setExpanded((previous) => ({ ...previous, [sidebar]: false }));
     if (requestedOverlay === sidebar) setRequestedOverlay(null);
   }
 
@@ -55,12 +66,18 @@ export function useSidebarLayout(
     }
     const next = { ...expanded, [sidebar]: true };
     if (getInlineSidebars(capacity, next)[sidebar]) {
-      setExpanded(next);
+      setExpanded((previous) => ({ ...previous, [sidebar]: true }));
       setRequestedOverlay(null);
     } else {
       setRequestedOverlay(sidebar);
     }
   }
 
-  return { inline, overlay, close, toggle };
+  function resize(sidebar: Sidebar, widthPx: number) {
+    setWidths((previous) =>
+      previous[sidebar] === widthPx ? previous : { ...previous, [sidebar]: widthPx },
+    );
+  }
+
+  return { inline, canInline, sizes, overlay, close, toggle, resize };
 }
