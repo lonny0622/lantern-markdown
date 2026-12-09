@@ -6,3 +6,6 @@
 
 # Byte-fidelity fixtures carry their original line endings and BOMs.
 tests/fixtures/markdown/** -text
+
+# Preserve the generated design runtime, including whitespace inside template literals.
+design/_runtime/support.js whitespace=-blank-at-eol

@@ -330,6 +330,390 @@
       "title": "Settings · appearance",
       "expand": "fill",
       "is_interactive": true
+    },
+    {
+      "file": "AppIcon.dc.html",
+      "x": 6080,
+      "y": 0,
+      "w": 1440,
+      "h": 1900,
+      "title": "App icon · directions, sizes, in context"
+    },
+    {
+      "file": "Apple-Main.dc.html",
+      "x": 0,
+      "y": 2500,
+      "w": 1280,
+      "h": 800,
+      "title": "First launch · empty workspace",
+      "expand": "fill",
+      "page": "apple",
+      "is_interactive": true
+    },
+    {
+      "file": "Apple-Tokens.dc.html",
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 2100,
+      "title": "Design tokens · light and dark",
+      "page": "apple"
+    },
+    {
+      "file": "Apple-Components.dc.html",
+      "x": 1520,
+      "y": 0,
+      "w": 1440,
+      "h": 2100,
+      "title": "Components · light and dark",
+      "page": "apple"
+    },
+    {
+      "file": "Apple-MermaidReference.dc.html",
+      "x": 3040,
+      "y": 0,
+      "w": 1440,
+      "h": 1640,
+      "title": "Reference · Mermaid diagram types",
+      "page": "apple"
+    },
+    {
+      "file": "Apple-CodeReference.dc.html",
+      "x": 4560,
+      "y": 0,
+      "w": 1440,
+      "h": 1400,
+      "title": "Reference · code blocks by language",
+      "page": "apple"
+    },
+    {
+      "file": "Apple-Workspace.dc.html",
+      "x": 1360,
+      "y": 2500,
+      "w": 1280,
+      "h": 800,
+      "title": "Workspace · both sidebars",
+      "expand": "fill",
+      "page": "apple",
+      "is_interactive": true
+    },
+    {
+      "file": "Apple-WorkspaceLeftHidden.dc.html",
+      "x": 2720,
+      "y": 2500,
+      "w": 1280,
+      "h": 800,
+      "title": "Workspace · file tree hidden",
+      "expand": "fill",
+      "page": "apple",
+      "is_interactive": true
+    },
+    {
+      "file": "Apple-WorkspaceRightHidden.dc.html",
+      "x": 4080,
+      "y": 2500,
+      "w": 1280,
+      "h": 800,
+      "title": "Workspace · outline hidden",
+      "expand": "fill",
+      "page": "apple",
+      "is_interactive": true
+    },
+    {
+      "file": "Apple-WorkspaceNarrow.dc.html",
+      "x": 5440,
+      "y": 2500,
+      "w": 720,
+      "h": 800,
+      "title": "Workspace · narrow window (720 px)",
+      "expand": "fill",
+      "page": "apple",
+      "is_interactive": true
+    },
+    {
+      "file": "Apple-WorkspaceDark.dc.html",
+      "x": 6240,
+      "y": 2500,
+      "w": 1280,
+      "h": 800,
+      "title": "Workspace · dark appearance",
+      "expand": "fill",
+      "page": "apple",
+      "is_interactive": true
+    },
+    {
+      "file": "Apple-Browse.dc.html",
+      "x": 0,
+      "y": 3700,
+      "w": 1280,
+      "h": 800,
+      "title": "Browse · try folders, tabs and outline (Play)",
+      "expand": "fill",
+      "page": "apple",
+      "is_interactive": true
+    },
+    {
+      "file": "Apple-NoHeadings.dc.html",
+      "x": 1360,
+      "y": 3700,
+      "w": 1280,
+      "h": 800,
+      "title": "Browse · already-open tab, no headings, unavailable folder",
+      "expand": "fill",
+      "page": "apple",
+      "is_interactive": true
+    },
+    {
+      "file": "Apple-EditTable.dc.html",
+      "x": 0,
+      "y": 4900,
+      "w": 1280,
+      "h": 800,
+      "title": "Edit · table cell with table toolbar",
+      "expand": "fill",
+      "page": "apple",
+      "is_interactive": true
+    },
+    {
+      "file": "Apple-EditLink.dc.html",
+      "x": 1360,
+      "y": 4900,
+      "w": 1280,
+      "h": 800,
+      "title": "Edit · link popover",
+      "expand": "fill",
+      "page": "apple",
+      "is_interactive": true
+    },
+    {
+      "file": "Apple-CodeMermaid.dc.html",
+      "x": 2720,
+      "y": 4900,
+      "w": 1280,
+      "h": 800,
+      "title": "Code block, Mermaid diagram and safe HTML (Play to toggle source)",
+      "expand": "fill",
+      "page": "apple",
+      "is_interactive": true
+    },
+    {
+      "file": "Apple-SourceMode.dc.html",
+      "x": 4080,
+      "y": 4900,
+      "w": 1280,
+      "h": 800,
+      "title": "Source · same location as the table",
+      "expand": "fill",
+      "page": "apple",
+      "is_interactive": true
+    },
+    {
+      "file": "Apple-SourceOnly.dc.html",
+      "x": 5440,
+      "y": 4900,
+      "w": 1280,
+      "h": 800,
+      "title": "Source · document must open in source mode",
+      "expand": "fill",
+      "page": "apple",
+      "is_interactive": true
+    },
+    {
+      "file": "Apple-Saved.dc.html",
+      "x": 0,
+      "y": 6100,
+      "w": 1280,
+      "h": 800,
+      "title": "Save · edit saved (tab dot cleared)",
+      "expand": "fill",
+      "page": "apple",
+      "is_interactive": true
+    },
+    {
+      "file": "Apple-ReformatOnSave.dc.html",
+      "x": 1360,
+      "y": 6100,
+      "w": 1280,
+      "h": 800,
+      "title": "Save · rewriting unchanged Markdown needs a decision",
+      "expand": "fill",
+      "page": "apple",
+      "is_interactive": true
+    },
+    {
+      "file": "Apple-CloseUnsaved.dc.html",
+      "x": 2720,
+      "y": 6100,
+      "w": 1280,
+      "h": 800,
+      "title": "Close · unsaved tab (save, don’t save, cancel)",
+      "expand": "fill",
+      "page": "apple",
+      "is_interactive": true
+    },
+    {
+      "file": "Apple-ExternalChange.dc.html",
+      "x": 4080,
+      "y": 6100,
+      "w": 1280,
+      "h": 800,
+      "title": "External change · edits preserved",
+      "expand": "fill",
+      "page": "apple",
+      "is_interactive": true
+    },
+    {
+      "file": "Apple-DiskReview.dc.html",
+      "x": 5440,
+      "y": 6100,
+      "w": 1280,
+      "h": 800,
+      "title": "External change · compare with disk",
+      "expand": "fill",
+      "page": "apple",
+      "is_interactive": true
+    },
+    {
+      "file": "Apple-SaveError.dc.html",
+      "x": 6800,
+      "y": 6100,
+      "w": 1280,
+      "h": 800,
+      "title": "Save failed · file unavailable (warning tab)",
+      "expand": "fill",
+      "page": "apple",
+      "is_interactive": true
+    },
+    {
+      "file": "Apple-Restoring.dc.html",
+      "x": 8160,
+      "y": 6100,
+      "w": 1280,
+      "h": 800,
+      "title": "Relaunch · loading",
+      "expand": "fill",
+      "page": "apple"
+    },
+    {
+      "file": "Apple-Restored.dc.html",
+      "x": 9520,
+      "y": 6100,
+      "w": 1280,
+      "h": 800,
+      "title": "Relaunch · restored tabs and recovered draft",
+      "expand": "fill",
+      "page": "apple",
+      "is_interactive": true
+    },
+    {
+      "file": "Apple-BilingualConsent.dc.html",
+      "x": 0,
+      "y": 7300,
+      "w": 1280,
+      "h": 800,
+      "title": "Bilingual · confirm what is sent",
+      "expand": "fill",
+      "page": "apple",
+      "is_interactive": true
+    },
+    {
+      "file": "Apple-BilingualProgress.dc.html",
+      "x": 1360,
+      "y": 7300,
+      "w": 1280,
+      "h": 800,
+      "title": "Bilingual · translating, with progress",
+      "expand": "fill",
+      "page": "apple",
+      "is_interactive": true
+    },
+    {
+      "file": "Apple-BilingualFailed.dc.html",
+      "x": 2720,
+      "y": 7300,
+      "w": 1280,
+      "h": 800,
+      "title": "Bilingual · partial failure and retry",
+      "expand": "fill",
+      "page": "apple",
+      "is_interactive": true
+    },
+    {
+      "file": "Apple-BilingualDone.dc.html",
+      "x": 4080,
+      "y": 7300,
+      "w": 1280,
+      "h": 800,
+      "title": "Bilingual · reading, turn off",
+      "expand": "fill",
+      "page": "apple",
+      "is_interactive": true
+    },
+    {
+      "file": "Apple-PrefsTranslation.dc.html",
+      "x": 0,
+      "y": 8500,
+      "w": 880,
+      "h": 640,
+      "title": "Settings · translation connected",
+      "expand": "fill",
+      "page": "apple",
+      "is_interactive": true
+    },
+    {
+      "file": "Apple-PrefsFailed.dc.html",
+      "x": 960,
+      "y": 8500,
+      "w": 880,
+      "h": 640,
+      "title": "Settings · connection failed",
+      "expand": "fill",
+      "page": "apple",
+      "is_interactive": true
+    },
+    {
+      "file": "Apple-PrefsKeyReplace.dc.html",
+      "x": 1920,
+      "y": 8500,
+      "w": 880,
+      "h": 640,
+      "title": "Settings · replace stored key",
+      "expand": "fill",
+      "page": "apple",
+      "is_interactive": true
+    },
+    {
+      "file": "Apple-PrefsKeyRemove.dc.html",
+      "x": 2880,
+      "y": 8500,
+      "w": 880,
+      "h": 640,
+      "title": "Settings · remove stored key",
+      "expand": "fill",
+      "page": "apple",
+      "is_interactive": true
+    },
+    {
+      "file": "Apple-PrefsAppearance.dc.html",
+      "x": 3840,
+      "y": 8500,
+      "w": 880,
+      "h": 640,
+      "title": "Settings · appearance",
+      "expand": "fill",
+      "page": "apple",
+      "is_interactive": true
+    },
+    {
+      "file": "Apple-DocumentReading.dc.html",
+      "x": 0,
+      "y": 9560,
+      "w": 1180,
+      "h": 1040,
+      "title": "Document reading · formatted, source and table controls",
+      "expand": "fill",
+      "page": "apple",
+      "is_interactive": true
     }
   ],
   "annotations": [
@@ -338,7 +722,7 @@
       "x": 0,
       "y": -250,
       "w": 240,
-      "maxW": 6000,
+      "maxW": 7520,
       "text": "Foundations",
       "kind": "title1"
     },
@@ -449,9 +833,160 @@
       "text": "Test connection on the connected screen shows the failure state. Replace… and Remove lead to key management; Appearance is in the side nav.",
       "size": 24,
       "fill": "blue"
+    },
+    {
+      "id": "a-flow1",
+      "x": 7600,
+      "y": 2500,
+      "w": 360,
+      "text": "Play from Welcome: any action opens the workspace. In the workspace, the title-bar icons hide and show each sidebar, the Retro tab’s dot opens the close dialog, Source and Bilingual lead to their flows, and the gear opens Settings.",
+      "size": 24,
+      "fill": "blue",
+      "page": "apple"
+    },
+    {
+      "id": "a-flow2",
+      "x": 2720,
+      "y": 3700,
+      "w": 360,
+      "text": "Browse is live in Play: expand and collapse folders (2026 is nested), open a file, click an open file to jump to its tab, open Shared drive to see the unavailable state, open Ideas.md for an empty outline, and fold heading groups.",
+      "size": 24,
+      "fill": "blue",
+      "page": "apple"
+    },
+    {
+      "id": "a-flow3",
+      "x": 6800,
+      "y": 4900,
+      "w": 360,
+      "text": "EditTable → Source → SourceMode keeps the table in view; Formatted brings you back. Code/Mermaid toggles preview and source in place. SourceOnly locks the formatted view and says why.",
+      "size": 24,
+      "fill": "blue",
+      "page": "apple"
+    },
+    {
+      "id": "a-flow4",
+      "x": 10880,
+      "y": 6100,
+      "w": 360,
+      "text": "ExternalChange → Review disk version → DiskReview. ReformatOnSave appears only when saving would rewrite text the user didn’t touch.",
+      "size": 24,
+      "fill": "blue",
+      "page": "apple"
+    },
+    {
+      "id": "a-flow5",
+      "x": 5440,
+      "y": 7300,
+      "w": 360,
+      "text": "Consent → Translate document → Progress (click the progress pill) → Failed (Retry) → Done → Turn off returns to the plain workspace.",
+      "size": 24,
+      "fill": "blue",
+      "page": "apple"
+    },
+    {
+      "id": "a-flow6",
+      "x": 4800,
+      "y": 8500,
+      "w": 360,
+      "text": "Test connection on the connected screen shows the failure state. Replace… and Remove lead to key management; Appearance is in the side nav.",
+      "size": 24,
+      "fill": "blue",
+      "page": "apple"
+    },
+    {
+      "id": "a-row0",
+      "x": 0,
+      "y": -250,
+      "w": 240,
+      "maxW": 5960,
+      "text": "Foundations · Apple-inspired",
+      "kind": "title1",
+      "page": "apple"
+    },
+    {
+      "id": "a-row1",
+      "x": 0,
+      "y": 2250,
+      "w": 240,
+      "maxW": 7520,
+      "text": "First launch and main workspace",
+      "kind": "title1",
+      "page": "apple"
+    },
+    {
+      "id": "a-row2",
+      "x": 0,
+      "y": 3450,
+      "w": 240,
+      "maxW": 2640,
+      "text": "Folder browsing and outline navigation",
+      "kind": "title1",
+      "page": "apple"
+    },
+    {
+      "id": "a-row3",
+      "x": 0,
+      "y": 4650,
+      "w": 240,
+      "maxW": 6720,
+      "text": "Formatted editing and source mode",
+      "kind": "title1",
+      "page": "apple"
+    },
+    {
+      "id": "a-row4",
+      "x": 0,
+      "y": 5850,
+      "w": 240,
+      "maxW": 8000,
+      "text": "Saving, closing and recovery",
+      "kind": "title1",
+      "page": "apple"
+    },
+    {
+      "id": "a-row5",
+      "x": 0,
+      "y": 7050,
+      "w": 240,
+      "maxW": 5360,
+      "text": "Bilingual reading",
+      "kind": "title1",
+      "page": "apple"
+    },
+    {
+      "id": "a-row6",
+      "x": 0,
+      "y": 8250,
+      "w": 240,
+      "maxW": 4720,
+      "text": "Preferences and translation setup",
+      "kind": "title1",
+      "page": "apple"
+    },
+    {
+      "id": "a-ref",
+      "x": 6080,
+      "y": 0,
+      "w": 360,
+      "text": "Reference: Apple’s DESIGN.md (getdesign.md), adapted for a Mac app. Same screens and flows as v1; every link stays inside this page.",
+      "size": 24,
+      "fill": "blue",
+      "page": "apple"
     }
   ],
   "launch": {
-    "view": "canvas"
-  }
+    "view": "canvas",
+    "page": "apple"
+  },
+  "pages": [
+    {
+      "id": "v1",
+      "name": "v1 · Notion-based"
+    },
+    {
+      "id": "apple",
+      "name": "v2 · Apple-inspired"
+    }
+  ]
 }
