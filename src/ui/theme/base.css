@@ -16,6 +16,42 @@ body {
   margin: 0;
 }
 
+@supports selector(::-webkit-scrollbar) {
+  ::-webkit-scrollbar {
+    width: var(--ln-layout-scrollbar-size);
+    height: var(--ln-layout-scrollbar-size);
+  }
+
+  ::-webkit-scrollbar-track,
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    border-radius: var(--ln-radius-capsule);
+    background: var(--ln-color-scroll-thumb);
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--ln-color-scroll-thumb-hover);
+  }
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  :root {
+    scrollbar-width: thin;
+    scrollbar-color: var(--ln-color-scroll-thumb) transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --ln-motion-drawer: 0ms;
+    --ln-motion-dialog: 0ms;
+    --ln-motion-scrollbar: 0ms;
+  }
+}
+
 .startup-message {
   inline-size: min(100%, var(--ln-layout-reading-max-width));
   margin-inline: auto;

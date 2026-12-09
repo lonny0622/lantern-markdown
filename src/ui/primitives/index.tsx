@@ -1,6 +1,11 @@
 import type { ComponentProps } from 'react';
 
+import { Icon, type IconName } from './icon';
 import './primitives.css';
+
+export { Icon } from './icon';
+export { Disclosure } from './disclosure';
+export { useModalDialog } from './modal';
 
 type ButtonProps = ComponentProps<'button'> & {
   variant?: 'plain' | 'primary' | 'outline';
@@ -9,6 +14,24 @@ type ButtonProps = ComponentProps<'button'> & {
 export function Button({ variant = 'plain', className, ...props }: ButtonProps) {
   const classes = ['button', `button--${variant}`, className].filter(Boolean).join(' ');
   return <button type="button" className={classes} {...props} />;
+}
+
+type IconButtonProps = Omit<ButtonProps, 'children' | 'aria-label'> & {
+  icon: IconName;
+  label: string;
+};
+
+export function IconButton({ icon, label, className, ...props }: IconButtonProps) {
+  return (
+    <Button
+      className={['icon-button', className].filter(Boolean).join(' ')}
+      aria-label={label}
+      title={label}
+      {...props}
+    >
+      <Icon name={icon} />
+    </Button>
+  );
 }
 
 export function TextInput({ className, ...props }: ComponentProps<'input'>) {

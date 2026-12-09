@@ -57,6 +57,7 @@ function generateCss(tokens) {
     ...values('space', tokens.spacePx, px),
     ...values('radius', tokens.radiusPx, px),
     ...values('layout', tokens.layoutPx, px),
+    ...values('motion', tokens.motionMs, (value) => `${value}ms`),
     ...values('role', tokens.aliases, (target) => `var(--ln-color-${target.slice(6)})`),
   ];
   const dark = palette(tokens, 'dark');
@@ -66,6 +67,8 @@ function generateCss(tokens) {
       `/* ${NOTICE} */`,
       makeRule(':root', [...shared, ...palette(tokens, 'light')]),
       makeRule(':root[data-theme="dark"]', dark),
+      makeRule('[data-preview-theme="light"]', palette(tokens, 'light')),
+      makeRule('[data-preview-theme="dark"]', dark),
       [
         '@media (prefers-color-scheme: dark) {',
         ...systemDark.split('\n').map((line) => `  ${line}`),
@@ -83,6 +86,12 @@ function generateLayoutMetrics(layout) {
     fileTreeWidthPx: 'file-tree-width',
     outlineWidthPx: 'outline-width',
     readingMinViewportPx: 'reading-min-inline-viewport',
+    sidebarMinWidthPx: 'sidebar-min-width',
+    sidebarMaxWidthPx: 'sidebar-max-width',
+    sidebarEditorReservePx: 'sidebar-editor-reserve',
+    sidebarOverlayGapPx: 'sidebar-overlay-gap',
+    fileTreeInlineMinWidthPx: 'file-tree-inline-min-width',
+    outlineInlineMinWidthPx: 'outline-inline-min-width',
   };
   const lines = Object.entries(names).map(([name, key]) => {
     assert(Object.hasOwn(layout, key), `Missing layout metric: ${key}`);

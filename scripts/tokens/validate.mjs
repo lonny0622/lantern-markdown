@@ -81,6 +81,10 @@ export function validateTokens(tokens) {
     }
   }
 
+  for (const [key, value] of entriesIn(tokens.motionMs, ROLE, 'motionMs')) {
+    assert(Number.isInteger(value) && value > 0, `Invalid motion duration: ${key}`);
+  }
+
   for (const [role, target] of entriesIn(tokens.aliases, ROLE, 'aliases')) {
     const [, colorRole] =
       typeof target === 'string' ? (/^color\.([a-z0-9-]+)$/.exec(target) ?? []) : [];

@@ -1,0 +1,78 @@
+@property --scrollbar-visibility {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: 0%;
+}
+
+.auto-scrollbar {
+  --scrollbar-thumb: transparent;
+  --scrollbar-visibility: 0%;
+  transition: --scrollbar-visibility var(--ln-motion-scrollbar) ease;
+}
+
+.auto-scrollbar:is([data-scrolling], [data-scrollbar-hover]) {
+  --scrollbar-thumb: var(--ln-color-scroll-thumb);
+  --scrollbar-visibility: 100%;
+}
+
+.auto-scrollbar::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb);
+}
+
+.auto-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: var(--ln-color-scroll-thumb-hover);
+}
+
+@supports (background: color-mix(in srgb, black 50%, transparent)) {
+  .auto-scrollbar::-webkit-scrollbar-thumb {
+    background: color-mix(
+      in srgb,
+      var(--ln-color-scroll-thumb) var(--scrollbar-visibility),
+      transparent
+    );
+  }
+
+  .auto-scrollbar::-webkit-scrollbar-thumb:hover {
+    background: color-mix(
+      in srgb,
+      var(--ln-color-scroll-thumb-hover) var(--scrollbar-visibility),
+      transparent
+    );
+  }
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  .auto-scrollbar {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) transparent;
+    transition: scrollbar-color var(--ln-motion-scrollbar) ease;
+  }
+}
+
+.navigation-scroll {
+  min-block-size: 0;
+  flex: 1;
+  overflow: hidden auto;
+  overscroll-behavior-block: contain;
+  isolation: isolate;
+}
+
+.navigation-scroll[data-scrollbar-edge='right'] {
+  margin-right: var(--navigation-scrollbar-offset, 0px);
+}
+
+.navigation-scroll[data-scrollbar-edge='left'] {
+  margin-left: var(--navigation-scrollbar-offset, 0px);
+  direction: rtl;
+}
+
+.navigation-scroll__content {
+  direction: ltr;
+}
+
+.navigation-scroll [data-sticky-ancestor] {
+  position: sticky;
+  z-index: var(--navigation-sticky-layer);
+  inset-block-start: calc(var(--navigation-sticky-depth) * var(--ln-layout-navigation-row-height));
+  background: var(--ln-color-surface-sidebar-start);
+}

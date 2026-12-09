@@ -61,6 +61,55 @@
   cursor: default;
 }
 
+.icon {
+  flex: none;
+  vertical-align: middle;
+}
+
+.icon-button {
+  inline-size: var(--ln-layout-button-height);
+  flex: none;
+  padding-inline: 0;
+  color: var(--ln-color-text-secondary);
+}
+
+.disclosure {
+  position: relative;
+}
+
+.disclosure summary {
+  list-style: none;
+}
+
+.disclosure summary::-webkit-details-marker {
+  display: none;
+}
+
+.disclosure__items {
+  position: absolute;
+  z-index: 5;
+  inset-block-start: calc(100% + var(--ln-space-1));
+  inset-inline-end: 0;
+  display: grid;
+  min-inline-size: 11rem;
+  max-inline-size: min(18rem, 75vw);
+  max-block-size: min(24rem, 65dvh);
+  overflow: auto;
+  padding: var(--ln-space-1);
+  border: 1px solid var(--ln-color-border-subtle);
+  border-radius: var(--ln-radius-control);
+  background: var(--ln-color-surface-canvas);
+  box-shadow: var(--ln-elevation-floating);
+}
+
+.disclosure__items .button {
+  display: block;
+  inline-size: 100%;
+  overflow: hidden;
+  text-align: start;
+  text-overflow: ellipsis;
+}
+
 .text-input {
   min-block-size: var(--ln-layout-input-height);
   padding-inline: var(--ln-space-3);

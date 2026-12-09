@@ -3,8 +3,15 @@ import assert from 'node:assert/strict';
 const TEXT_PAIRS = [
   ['text-body', 'surface-canvas'],
   ['text-heading', 'surface-canvas'],
+  ['text-document-heading', 'surface-canvas'],
+  ['text-document-heading', 'surface-table-header'],
+  ['text-document', 'surface-canvas'],
+  ['text-document', 'surface-table-alternate'],
   ['text-secondary', 'surface-canvas'],
   ['text-secondary', 'surface-chrome'],
+  ['text-secondary', 'surface-sidebar-start'],
+  ['text-secondary', 'surface-sidebar-end'],
+  ['text-body', 'surface-inactive'],
   ['text-secondary', 'accent-soft'],
   ['text-muted', 'surface-chrome'],
   ['text-translation', 'surface-translation'],
@@ -24,6 +31,8 @@ const TEXT_PAIRS = [
 ];
 
 const CONTROL_PAIRS = [
+  ['scroll-thumb', 'surface-canvas'],
+  ['scroll-thumb', 'surface-sidebar-end'],
   ['role.control-border', 'surface-canvas'],
   ['role.control-border', 'surface-chrome'],
   ['role.table-header-divider', 'role.table-header-surface'],
