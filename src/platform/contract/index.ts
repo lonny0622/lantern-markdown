@@ -235,6 +235,12 @@ export interface DocumentFiles {
   listFolder(folderId: string, path: string[]): Promise<FolderEntry[]>;
   openFolderFile(folderId: string, path: string[]): Promise<FileSnapshot>;
   readFile(fileId: string): Promise<FileSnapshot>;
+  openDocumentLink(
+    fileId: string,
+    relative: string,
+    folderIds: readonly string[],
+  ): Promise<FileSnapshot>;
+  openWebLink(url: string): Promise<void>;
   saveFile(input: SaveFileInput): Promise<SaveFileResult>;
   saveAs(input: SaveAsInput): Promise<SaveAsOutcome | null>;
   replaceFile(input: ReplaceFileInput): Promise<SaveAsReceipt>;

@@ -132,6 +132,7 @@ export function createEditorSession(
     },
     readHeadings: () => instances[mode]?.readHeadings() ?? null,
     headingTop: (position: number) => instances[mode]?.headingTop(position) ?? null,
+    anchorTop: (fragment: string) => instances[mode]?.anchorTop?.(fragment) ?? null,
     focus() {
       if (active) instances[mode]?.focus();
     },

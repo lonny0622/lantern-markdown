@@ -45,6 +45,7 @@ import { useAutoHideScrollbar } from '../../ui/navigation';
 import { Button, IconButton, Notice } from '../../ui/primitives';
 import type { Appearance } from '../appearance';
 import { useDocumentActions } from '../commands/use-document-actions';
+import { useDocumentLinks } from '../commands/use-document-links';
 import { useTranslationWorkspace } from '../commands/use-translation-workspace';
 import { AppearancePanel } from './appearance-dialog';
 import { DocumentControls } from './document-controls';
@@ -157,6 +158,22 @@ export function Workspace({
     freeze,
     finishClose,
     composing,
+  });
+  const documentLinks = useDocumentLinks({
+    active: document,
+    files,
+    folderIds: tree.folders.map((folder) => folder.root.folderId),
+    blocked: starting || actions.blocked,
+    viewport: editorArea,
+    editor: getEditor,
+    run: documents.run,
+    open(file) {
+      actions.addFiles({ files: [file], failures: [] });
+      const latest = documents.getState();
+      const targetId = latest.pendingTabId ?? latest.activeTabId;
+      return latest.tabs.find((tab) => tab.tabId === targetId)?.fileId === file.fileId;
+    },
+    notify: setNotice,
   });
   const { flush, request } = useWorkspaceCheckpoint({
     files,
@@ -588,6 +605,7 @@ export function Workspace({
                   )}
                   <div
                     className="workspace__document"
+                    {...documentLinks}
                     role="tabpanel"
                     id="active-document"
                     aria-labelledby={`tab-${document.tabId}`}

@@ -4,6 +4,8 @@ import type { NodeViewConstructor } from '@milkdown/kit/prose/view';
 
 import { createPreview } from '../../../preview/mount';
 
+const NAMED_ANCHOR = /^\s*<a\s+(?:id|name)\s*=\s*(["'])([^\s<>"']+)\1\s*>\s*(?:<\/a\s*>)?\s*$/i;
+
 export function codeBlockView(isComposing: () => boolean): NodeViewConstructor {
   return (node, view, getPos) => {
     const dom = document.createElement('div');
@@ -102,6 +104,9 @@ export function htmlView(inline: boolean, isComposing: () => boolean): NodeViewC
 
     function update(next: ProseNode) {
       const text = String(next.attrs.value ?? '');
+      const anchor = NAMED_ANCHOR.exec(text)?.[2];
+      if (anchor) dom.dataset.documentAnchor = anchor;
+      else delete dom.dataset.documentAnchor;
       if (!inline) source.textContent = text;
       preview.update(text);
     }

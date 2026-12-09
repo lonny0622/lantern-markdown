@@ -11,7 +11,7 @@ use crate::{
         },
         DesktopError, ErrorCode, FileSnapshot, SaveFileInput, SaveFileResult,
     },
-    documents::{is_markdown, Documents, OpenRequests, MARKDOWN_EXTENSIONS},
+    documents::{is_markdown, links, Documents, OpenRequests, MARKDOWN_EXTENSIONS},
     folders::Folders,
     workspace::Workspace,
 };
@@ -141,6 +141,40 @@ pub(crate) async fn read_file(
 ) -> Result<FileSnapshot, DesktopError> {
     let documents = Arc::clone(&documents);
     blocking(move || documents.read(&file_id)).await
+}
+
+#[tauri::command]
+pub(crate) async fn open_document_link(
+    documents: State<'_, Arc<Documents>>,
+    folders: State<'_, Arc<Folders>>,
+    file_id: String,
+    relative: String,
+    folder_ids: Vec<String>,
+) -> Result<FileSnapshot, DesktopError> {
+    let documents = Arc::clone(&documents);
+    let folders = Arc::clone(&folders);
+    blocking(move || {
+        let source = documents.path(&file_id)?;
+        let roots = folder_ids
+            .iter()
+            .map(|id| folders.path(id))
+            .collect::<Result<Vec<_>, _>>()?;
+        let root = roots
+            .iter()
+            .filter(|root| source.starts_with(root))
+            .max_by_key(|root| root.components().count());
+        documents.open(&links::resolve_document_link(
+            &source,
+            &relative,
+            root.map(PathBuf::as_path),
+        )?)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn open_web_link(url: String) -> Result<(), DesktopError> {
+    blocking(move || links::open_web_link(&url)).await
 }
 
 #[tauri::command]

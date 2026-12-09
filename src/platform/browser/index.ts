@@ -73,6 +73,17 @@ export function createBrowserHost(): DesktopHost {
       async readFile(fileId) {
         return getFile(fileId);
       },
+      async openDocumentLink(fileId, relative) {
+        const source = getFile(fileId);
+        const target = new URL(relative, new URL(source.displayPath, 'file:///'));
+        const path = decodeURIComponent(target.pathname);
+        const file = [...files.values()].find((item) => item.displayPath === path);
+        if (!file) throw { code: 'notFound' };
+        return file;
+      },
+      async openWebLink(url) {
+        window.open(url, '_blank', 'noopener,noreferrer');
+      },
       async saveFile(input) {
         const file = getFile(input.fileId);
         if (input.expectedVersion !== file.version) throw { code: 'fileConflict' };

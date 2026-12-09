@@ -62,6 +62,8 @@ pub(crate) fn run() -> tauri::Result<()> {
             commands::documents::open_folder_file,
             commands::documents::take_open_requests,
             commands::documents::read_file,
+            commands::documents::open_document_link,
+            commands::documents::open_web_link,
             commands::documents::save_file,
             commands::documents::save_as,
             commands::documents::replace_file,

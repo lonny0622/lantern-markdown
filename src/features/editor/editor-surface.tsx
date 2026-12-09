@@ -22,6 +22,7 @@ export interface EditorSurfaceHandle {
   setParagraphTranslations(translations: readonly ParagraphTranslation[]): void;
   readHeadings(): EditorHeading[] | null;
   headingTop(position: number): number | null;
+  anchorTop(fragment: string): number | null;
   capture(): EditorSnapshot | null;
   confirmSavedMarkdown(markdown: string): void;
   switchMode(): Promise<EditorMode | null>;
@@ -137,6 +138,7 @@ export function EditorSurface({
         session.current?.setParagraphTranslations(translations),
       readHeadings: () => session.current?.readHeadings() ?? null,
       headingTop: (position) => session.current?.headingTop(position) ?? null,
+      anchorTop: (fragment) => session.current?.anchorTop(fragment) ?? null,
       capture: () => session.current?.capture() ?? null,
       confirmSavedMarkdown: (markdown) => session.current?.confirmSavedMarkdown(markdown),
       async switchMode() {

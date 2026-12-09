@@ -20,7 +20,10 @@ async function readBatch(command: 'choose_files' | 'take_open_requests') {
   return result;
 }
 
-async function readFile(command: 'read_file' | 'open_folder_file', args: Record<string, unknown>) {
+async function readFile(
+  command: 'read_file' | 'open_folder_file' | 'open_document_link',
+  args: Record<string, unknown>,
+) {
   const result = await invokeDesktop(command, args);
   if (!isFile(result)) throw invalidResponse();
   return result;
@@ -42,6 +45,11 @@ export const documentFiles: DocumentFiles = {
   },
   openFolderFile: (folderId, path) => readFile('open_folder_file', { input: { folderId, path } }),
   readFile: (fileId) => readFile('read_file', { fileId }),
+  openDocumentLink: (fileId, relative, folderIds) =>
+    readFile('open_document_link', { fileId, relative, folderIds }),
+  async openWebLink(url) {
+    await invokeDesktop('open_web_link', { url });
+  },
   async saveFile(input) {
     const result = await invokeDesktop('save_file', { input });
     if (!isSaveReceipt(result, input.editRevision)) throw invalidResponse();

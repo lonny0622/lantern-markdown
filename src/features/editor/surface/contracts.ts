@@ -34,6 +34,7 @@ export interface EditorInstance {
   selectionKey(): string;
   readHeadings(): EditorHeading[] | null;
   headingTop(position: number): number | null;
+  anchorTop?(fragment: string): number | null;
   confirmSavedMarkdown?(markdown: string): void;
   isComposing(): boolean;
   beginComposition(): void;

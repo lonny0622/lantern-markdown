@@ -266,6 +266,10 @@ export async function createVisualEditor(
       const heading = view.nodeDOM(position);
       return heading instanceof HTMLElement ? heading.getBoundingClientRect().top : null;
     },
+    anchorTop(fragment) {
+      const anchor = view.dom.querySelector(`[data-document-anchor="${CSS.escape(fragment)}"]`);
+      return anchor?.getBoundingClientRect().top ?? null;
+    },
     selectionKey() {
       const { anchor, head } = view.state.selection;
       return `${anchor}:${head}`;

@@ -87,6 +87,10 @@
   text-underline-offset: 0.16em;
 }
 
+.editor-surface__visual a[href] {
+  cursor: pointer;
+}
+
 .editor-surface__visual blockquote {
   margin: var(--ln-space-4) 0;
   padding: var(--ln-space-1) var(--ln-space-4);
