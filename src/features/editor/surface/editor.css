@@ -1,0 +1,81 @@
+.editor-surface {
+  min-inline-size: 0;
+  inline-size: 100%;
+}
+
+.editor-surface__visual .ProseMirror {
+  min-block-size: 16rem;
+  outline: none;
+  color: var(--ln-color-text-body);
+  font-family: var(--ln-type-doc-body-family);
+  font-size: var(--ln-type-doc-body-size);
+  line-height: var(--ln-type-doc-body-line-height);
+  overflow-wrap: anywhere;
+}
+
+.editor-surface__visual :is(h1, h2, h3) {
+  color: var(--ln-color-text-heading);
+  margin-block: var(--ln-space-5) var(--ln-space-3);
+}
+
+.editor-surface__visual h1 {
+  font-size: var(--ln-type-doc-h1-size);
+  line-height: var(--ln-type-doc-h1-line-height);
+}
+.editor-surface__visual h2 {
+  font-size: var(--ln-type-doc-h2-size);
+  line-height: var(--ln-type-doc-h2-line-height);
+}
+.editor-surface__visual h3 {
+  font-size: var(--ln-type-doc-h3-size);
+  line-height: var(--ln-type-doc-h3-line-height);
+}
+
+.editor-surface__visual :is(ul, ol) {
+  padding-inline-start: var(--ln-space-5);
+}
+
+.editor-surface__visual li::marker {
+  color: var(--ln-role-list-marker);
+}
+.editor-surface__visual li > p {
+  margin-block: var(--ln-space-1);
+}
+
+.editor-surface__visual :is(pre, code) {
+  background: var(--ln-color-surface-code);
+  font-family: var(--ln-type-code-family);
+  font-size: var(--ln-type-code-size);
+}
+
+.editor-surface__visual pre {
+  padding: var(--ln-space-4);
+  border-radius: var(--ln-radius-control);
+  overflow: auto;
+}
+
+.editor-surface__visual .tableWrapper {
+  overflow-x: auto;
+}
+
+.editor-surface__visual :is(td, th) {
+  border: 1px solid var(--ln-role-table-grid);
+  padding: var(--ln-space-2) var(--ln-space-3);
+}
+
+.editor-surface__visual th {
+  border-bottom-color: var(--ln-role-table-header-divider);
+  color: var(--ln-color-text-heading);
+  background: var(--ln-role-table-header-surface);
+}
+
+.editor-surface__source .cm-editor {
+  min-block-size: 16rem;
+  color: var(--ln-color-text-body);
+}
+
+.editor-surface__source .cm-scroller {
+  font-family: var(--ln-type-code-family);
+  font-size: var(--ln-type-code-size);
+  line-height: var(--ln-type-code-line-height);
+}

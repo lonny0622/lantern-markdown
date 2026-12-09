@@ -8,7 +8,7 @@
 | [目录分层与模块架构](01-architecture/20261208-module-architecture.md) | 查前端和 Rust 路径、状态归属、依赖边界及目录拆分规则 | 草案，待评审 |
 | [技术选型](01-architecture/20261208-technology-selection.md) | 查 Tauri、Rust 和编辑器内核的取舍、原型证据及双平台重审条件 | 已采用技术方向，双平台待验证 |
 | [设计体系、设计令牌与主题](02-design/20261208-design-system/README.md) | 查令牌清单、组件接入、主题切换与视觉检查 | 实施中，M0 已接入 |
-| [首版开发计划](06-tracking/20261208-phase-one-development-plan.md) | 查 M0 至 M5 的任务、依赖和验收清单 | 现行，M0 本机验收完成 |
+| [首版开发计划](06-tracking/20261208-phase-one-development-plan.md) | 查 M0 至 M5 的任务、依赖和验收清单 | 现行，M1 macOS 单文件样机已验收 |
 | [编码规范](05-governance/20261208-coding-standards.md) | 查可读性、类与函数、文件拆分、注释、字面量、命名与格式化 | 现行，自动检查已接入 |
 | [文档维护规则](05-governance/20261208-documentation-policy.md) | 查目录、命名、权威来源、更新和迁移规则 | 现行 |
 

@@ -37,7 +37,7 @@ function describeIssue(issue: NonNullable<AppearanceState['issue']>): string {
 export function AppearanceDialog({ dialog, appearance, state, onClose }: AppearanceDialogProps) {
   return (
     <dialog
-      className="appearance"
+      className="workspace-dialog appearance"
       ref={dialog}
       aria-labelledby="appearance-title"
       onClose={onClose}

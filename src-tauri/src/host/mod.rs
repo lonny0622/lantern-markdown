@@ -9,15 +9,21 @@ use std::{
 
 use tauri::Manager;
 
-use crate::{commands, preferences::PreferencesStore};
+use crate::{commands, documents::Documents, preferences::PreferencesStore};
 
 const WORKSPACE_STARTUP_TIMEOUT: Duration = Duration::from_secs(4);
 
 pub(crate) fn run() -> tauri::Result<()> {
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
-            let preference_path = app.path().app_config_dir()?.join("preferences.json");
-            app.manage(Arc::new(PreferencesStore::new(preference_path)));
+            let config = app.path().app_config_dir()?;
+            app.manage(Arc::new(PreferencesStore::new(
+                config.join("preferences.json"),
+            )));
+            app.manage(Arc::new(Documents::new(
+                config.join("prototype-draft.json"),
+            )));
 
             let shown = Arc::new(AtomicBool::new(false));
             app.manage(Arc::clone(&shown));
@@ -36,7 +42,11 @@ pub(crate) fn run() -> tauri::Result<()> {
         .invoke_handler(tauri::generate_handler![
             commands::get_theme,
             commands::set_theme,
-            commands::show_workspace
+            commands::show_workspace,
+            commands::documents::pick_document,
+            commands::documents::save_file,
+            commands::documents::recover_draft,
+            commands::documents::checkpoint_draft,
         ])
         .run(tauri::generate_context!())
 }

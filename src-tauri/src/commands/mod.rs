@@ -1,3 +1,5 @@
+pub(crate) mod documents;
+
 use std::sync::{
     atomic::{AtomicBool, Ordering},
     Arc,

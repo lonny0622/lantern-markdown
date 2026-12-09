@@ -60,6 +60,8 @@ export async function createAppearance(preferences: AppearancePreferences) {
   let failedChoice: Theme | undefined;
   let stopWatching: (() => void) | undefined;
   let disposed = false;
+  let composing = false;
+  let pendingEffective: EffectiveTheme | undefined;
   const listeners = new Set<() => void>();
 
   function publish(changed: Partial<AppearanceSnapshot>) {
@@ -69,6 +71,10 @@ export async function createAppearance(preferences: AppearancePreferences) {
 
   function updateEffective(theme: EffectiveTheme) {
     if (disposed) return;
+    if (composing) {
+      pendingEffective = theme;
+      return;
+    }
     applyTheme(theme);
     if (snapshot.effective !== theme) publish({ effective: theme });
   }
@@ -152,6 +158,14 @@ export async function createAppearance(preferences: AppearancePreferences) {
     getSnapshot: () => snapshot,
     select,
     retry,
+    setComposing(active: boolean) {
+      composing = active;
+      if (!active && pendingEffective !== undefined) {
+        const theme = pendingEffective;
+        pendingEffective = undefined;
+        updateEffective(theme);
+      }
+    },
     dispose() {
       disposed = true;
       pending = undefined;

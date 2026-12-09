@@ -1,0 +1,206 @@
+import {
+  Editor,
+  defaultValueCtx,
+  editorViewCtx,
+  editorViewOptionsCtx,
+  markdownSourceKey,
+  preserveSourceCtx,
+  rootCtx,
+  sourceParserCtx,
+} from '@milkdown/kit/core';
+import { history } from '@milkdown/kit/plugin/history';
+import { listener, listenerCtx } from '@milkdown/kit/plugin/listener';
+import { commonmark } from '@milkdown/kit/preset/commonmark';
+import { gfm } from '@milkdown/kit/preset/gfm';
+import type { Node as ProseNode } from '@milkdown/kit/prose/model';
+import { Selection, type EditorState } from '@milkdown/kit/prose/state';
+import { getMarkdown } from '@milkdown/kit/utils';
+
+import type { EditorInstance, EditorSnapshot, OnEdit } from '../contracts';
+import { trackCommittedEdits } from '../edit-tracker';
+import { splitMarkdown } from '../markdown-text';
+import { keepBlockSpacing, keepsUntouchedSource, patchParagraphs } from './markdown-source';
+
+import '@milkdown/kit/prose/view/style/prosemirror.css';
+import '@milkdown/kit/prose/tables/style/tables.css';
+
+function equivalentMarkdown(parsed: ProseNode, editable: ProseNode): boolean {
+  if (parsed.eq(editable)) return true;
+  if (parsed.type !== editable.type || parsed.isText || parsed.childCount !== editable.childCount) {
+    return false;
+  }
+
+  // Milkdown 在视图中为标题生成锚点 ID，Markdown 只保存标题级别与内容。
+  const comparable =
+    parsed.type.name === 'heading'
+      ? editable.type.create(
+          { ...editable.attrs, id: parsed.attrs.id },
+          editable.content,
+          editable.marks,
+        )
+      : editable;
+  if (!parsed.sameMarkup(comparable)) return false;
+  for (let index = 0; index < parsed.childCount; index += 1) {
+    if (!equivalentMarkdown(parsed.child(index), comparable.child(index))) return false;
+  }
+  return true;
+}
+
+export async function createVisualEditor(
+  root: HTMLElement,
+  initial: EditorSnapshot,
+  onEdit: OnEdit,
+): Promise<EditorInstance> {
+  const { bom, body, lineSeparator } = splitMarkdown(initial.markdown);
+  const edits: { tracker?: ReturnType<typeof trackCommittedEdits<ProseNode>> } = {};
+  const editor = Editor.make()
+    .config((ctx) => {
+      ctx.set(rootCtx, root);
+      ctx.set(defaultValueCtx, body);
+      ctx.set(preserveSourceCtx, true);
+      ctx.update(editorViewOptionsCtx, (options) => ({
+        ...options,
+        attributes: { 'aria-label': 'Markdown 可视编辑', spellcheck: 'false' },
+        handleClick: (_view, _position, event) => {
+          if (!(event.target instanceof Element) || !event.target.closest('a[href]')) return false;
+          event.preventDefault();
+          return true;
+        },
+      }));
+      ctx.get(listenerCtx).stateUpdated((_ctx, state) => {
+        edits.tracker?.update(state.doc);
+      });
+    })
+    .use(commonmark)
+    .use(gfm)
+    .use(history)
+    .use(listener);
+  try {
+    await editor.create();
+  } catch (error) {
+    await editor.destroy().catch(() => undefined);
+    throw error;
+  }
+  const view = editor.ctx.get(editorViewCtx);
+  const baseline = view.state.doc;
+  const tracker = trackCommittedEdits(baseline, onEdit);
+  let compositionBaseline: EditorState | undefined;
+  edits.tracker = tracker;
+  const parse = editor.ctx.get(sourceParserCtx);
+  function lfOffset(markdown: string, offset: number): number {
+    return lineSeparator === '\n'
+      ? offset
+      : markdown.slice(0, offset).replaceAll('\r\n', '\n').length;
+  }
+
+  function select(markdown: string, offset: number) {
+    const blocks = markdownSourceKey.getState(view.state)?.current?.blocks;
+    let modelPosition = 0;
+
+    // 用源码块起点定位，块内标点和 Markdown 标记采用最近的可编辑位置。
+    for (
+      let index = 0;
+      blocks && index < Math.min(blocks.length, view.state.doc.childCount);
+      index += 1
+    ) {
+      const block = blocks[index];
+      const node = view.state.doc.child(index);
+      const nextBlock = blocks[index + 1];
+      if (!nextBlock || offset < lfOffset(markdown, nextBlock.from)) {
+        if (block) {
+          const within = Math.max(0, offset - lfOffset(markdown, block.from));
+          modelPosition += Math.min(within + 1, node.nodeSize - 1);
+        }
+        break;
+      }
+      modelPosition += node.nodeSize;
+    }
+    const position = Math.min(modelPosition, view.state.doc.content.size);
+    view.dispatch(view.state.tr.setSelection(Selection.near(view.state.doc.resolve(position))));
+  }
+
+  select(body, initial.offset);
+
+  return {
+    capture() {
+      const { $head } = view.state.selection;
+      const index = $head.index(0);
+      const within = $head.depth > 0 ? $head.pos - $head.start(1) : 0;
+      const original = markdownSourceKey.getState(view.state)?.current;
+      if (equivalentMarkdown(baseline, view.state.doc)) {
+        const block = original?.blocks?.[index];
+        return {
+          markdown: initial.markdown,
+          offset: block ? lfOffset(body, Math.min(block.from + within, block.to)) : 0,
+          safeToSave: true,
+        };
+      }
+      const patch =
+        original &&
+        patchParagraphs({
+          original,
+          baseline,
+          current: view.state.doc,
+          selectedIndex: index,
+          lineSeparator,
+          parse,
+          serializeBlock: (from, to) => editor.action(getMarkdown({ from, to })),
+        });
+      if (patch) {
+        const { markdown, block } = patch;
+        return {
+          markdown: bom + markdown,
+          offset: block ? lfOffset(markdown, Math.min(block.from + within, block.to)) : 0,
+          safeToSave: true,
+        };
+      }
+
+      let markdown = editor.action(getMarkdown());
+      let current = parse(markdown);
+      if (original && current.source) {
+        const withOriginalSpacing = keepBlockSpacing(original, current.source);
+        if (withOriginalSpacing !== markdown) {
+          const preserved = parse(withOriginalSpacing);
+          if (preserved.doc.eq(current.doc)) {
+            markdown = withOriginalSpacing;
+            current = preserved;
+          }
+        }
+      }
+      const block = current.source?.blocks?.[index];
+      const normalized = markdown.replace(/\r?\n/g, lineSeparator);
+      const parsed =
+        normalized !== markdown && current.source ? parse(normalized).source : current.source;
+      return {
+        markdown: bom + normalized,
+        offset: block ? lfOffset(markdown, Math.min(block.from + within, block.to)) : 0,
+        safeToSave: equivalentMarkdown(current.doc, view.state.doc),
+        needsFormatReview:
+          !original || !parsed || !keepsUntouchedSource(original, parsed, baseline, view.state.doc),
+      };
+    },
+    isComposing: () => view.composing,
+    beginComposition() {
+      compositionBaseline ??= view.state;
+      tracker.beginComposition();
+    },
+    finishComposition() {
+      const baseline = compositionBaseline;
+      compositionBaseline = undefined;
+      if (baseline && view.state.doc.eq(baseline.doc)) {
+        // 取消选词时撤回预编辑产生的历史项，保留已有撤销和重做。
+        const selection = view.state.selection.getBookmark().resolve(baseline.doc);
+        view.updateState(baseline.apply(baseline.tr.setSelection(selection)));
+      }
+      tracker.finishComposition();
+    },
+    select: (offset) => select(editor.action(getMarkdown()), offset),
+    focus() {
+      view.focus();
+      view.dispatch(view.state.tr.scrollIntoView());
+    },
+    destroy: async () => {
+      await editor.destroy();
+    },
+  };
+}

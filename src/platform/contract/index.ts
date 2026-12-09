@@ -7,6 +7,12 @@ const ERROR_CODES = [
   'recoveryIncompatible',
   'hostUnavailable',
   'timeout',
+  'invalidInput',
+  'notFound',
+  'notAuthorized',
+  'unsupportedEncoding',
+  'fileConflict',
+  'draftInUse',
 ] as const;
 export type DesktopErrorCode = (typeof ERROR_CODES)[number];
 
@@ -41,5 +47,39 @@ export interface AppearancePreferences {
 
 export interface DesktopHost {
   appearance: AppearancePreferences;
+  documents: DocumentFiles;
   showWorkspace(): Promise<void>;
+}
+
+export interface FileSnapshot {
+  fileId: string;
+  displayPath: string;
+  markdown: string;
+  version: string;
+  recoveryConflict: boolean;
+  recoveryUnverified: boolean;
+}
+
+export interface SaveFileInput {
+  fileId: string;
+  expectedVersion: string;
+  markdown: string;
+  editRevision: number;
+}
+
+export interface DiscardDraftInput {
+  fileId: string;
+  expectedVersion: string;
+}
+
+export interface SaveFileResult {
+  version: string;
+  editRevision: number;
+}
+
+export interface DocumentFiles {
+  pickDocument(discard?: DiscardDraftInput): Promise<FileSnapshot | null>;
+  recoverDraft(): Promise<FileSnapshot | null>;
+  checkpointDraft(input: SaveFileInput): Promise<void>;
+  saveFile(input: SaveFileInput): Promise<SaveFileResult>;
 }

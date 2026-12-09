@@ -1,17 +1,11 @@
-import { invoke, isTauri } from '@tauri-apps/api/core';
+import { isTauri } from '@tauri-apps/api/core';
 
-import { isTheme, toDesktopError, type DesktopError, type DesktopHost } from '../contract';
+import { isTheme, type DesktopHost } from '../contract';
+import { documentFiles } from './documents';
+import { invalidResponse, invokeDesktop } from './invoke';
 
 export function hasTauriHost(): boolean {
   return isTauri();
-}
-
-async function invokeDesktop(command: string, args?: Record<string, unknown>): Promise<unknown> {
-  try {
-    return await invoke<unknown>(command, args);
-  } catch (error) {
-    throw toDesktopError(error);
-  }
 }
 
 export function createTauriHost(): DesktopHost {
@@ -19,15 +13,14 @@ export function createTauriHost(): DesktopHost {
     appearance: {
       async getTheme() {
         const theme = await invokeDesktop('get_theme');
-        if (!isTheme(theme)) {
-          throw { code: 'hostUnavailable', retryAfterMs: null } satisfies DesktopError;
-        }
+        if (!isTheme(theme)) throw invalidResponse();
         return theme;
       },
       async setTheme(theme) {
         await invokeDesktop('set_theme', { theme });
       },
     },
+    documents: documentFiles,
     async showWorkspace() {
       await invokeDesktop('show_workspace');
     },

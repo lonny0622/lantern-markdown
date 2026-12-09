@@ -9,7 +9,8 @@ import { Workspace } from '../shell';
 import '../../ui/theme/styles';
 
 export async function startWorkspace() {
-  const host = hasTauriHost() ? createTauriHost() : createBrowserHost();
+  const native = hasTauriHost();
+  const host = native ? createTauriHost() : createBrowserHost();
   const container = document.getElementById('root');
   let appearance: Appearance | undefined;
   let root: Root | undefined;
@@ -21,7 +22,9 @@ export async function startWorkspace() {
     root = createRoot(container);
     const mounted = root;
     flushSync(() => {
-      mounted.render(<Workspace appearance={prepared} />);
+      mounted.render(
+        <Workspace appearance={prepared} files={host.documents} browserPreview={!native} />,
+      );
     });
   } catch (error) {
     root?.unmount();
