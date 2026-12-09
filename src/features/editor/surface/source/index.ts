@@ -61,6 +61,10 @@ export function createSourceEditor(
     confirmSavedMarkdown(markdown) {
       if (markdown !== initial.markdown) needsLineEndingReview = false;
     },
+    selectionKey() {
+      const { anchor, head } = view.state.selection.main;
+      return `${anchor}:${head}`;
+    },
     isComposing: () => view.composing || view.compositionStarted,
     beginComposition: tracker.beginComposition,
     finishComposition: tracker.finishComposition,

@@ -1,61 +1,100 @@
-import type { DocumentFiles, FileSnapshot, SaveFileResult } from '../contract';
+import { listen } from '@tauri-apps/api/event';
+
+import type { DocumentFiles } from '../contract';
 import { invokeDesktop, invalidResponse } from './invoke';
+import {
+  isFile,
+  isFolder,
+  isFolderEntry,
+  isOpenBatch,
+  isRestoration,
+  isCheckpointReceipt,
+  isSaveReceipt,
+  isSaveAsReceipt,
+  isRevision,
+} from './workspace-response';
 
-function isFileSnapshot(value: unknown): value is FileSnapshot {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    'fileId' in value &&
-    typeof value.fileId === 'string' &&
-    'displayPath' in value &&
-    typeof value.displayPath === 'string' &&
-    'markdown' in value &&
-    typeof value.markdown === 'string' &&
-    'version' in value &&
-    typeof value.version === 'string' &&
-    'recoveryConflict' in value &&
-    typeof value.recoveryConflict === 'boolean' &&
-    'recoveryUnverified' in value &&
-    typeof value.recoveryUnverified === 'boolean'
-  );
+async function readBatch(command: 'choose_files' | 'take_open_requests') {
+  const result = await invokeDesktop(command);
+  if (!isOpenBatch(result)) throw invalidResponse();
+  return result;
 }
 
-function isSaveFileResult(value: unknown): value is SaveFileResult {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    'version' in value &&
-    typeof value.version === 'string' &&
-    'editRevision' in value &&
-    typeof value.editRevision === 'number' &&
-    Number.isSafeInteger(value.editRevision)
-  );
-}
-
-async function readSnapshot(
-  command: 'pick_document' | 'recover_draft',
-  args?: Record<string, unknown>,
-) {
-  const file = await invokeDesktop(command, args);
-  if (file !== null && !isFileSnapshot(file)) throw invalidResponse();
-  return file;
+async function readFile(command: 'read_file' | 'open_folder_file', args: Record<string, unknown>) {
+  const result = await invokeDesktop(command, args);
+  if (!isFile(result)) throw invalidResponse();
+  return result;
 }
 
 export const documentFiles: DocumentFiles = {
-  async pickDocument(discard) {
-    return readSnapshot('pick_document', { discard: discard ?? null });
+  chooseFiles: () => readBatch('choose_files'),
+  takeOpenRequests: () => readBatch('take_open_requests'),
+  onOpenRequests: (listener) => listen('open-requests-available', listener),
+  async chooseFolder() {
+    const result = await invokeDesktop('choose_folder');
+    if (result !== null && !isFolder(result)) throw invalidResponse();
+    return result;
   },
-  async recoverDraft() {
-    return readSnapshot('recover_draft');
+  async listFolder(folderId, path) {
+    const result = await invokeDesktop('list_folder', { input: { folderId, path } });
+    if (!Array.isArray(result) || !result.every(isFolderEntry)) throw invalidResponse();
+    return result;
   },
-  async checkpointDraft(input) {
-    await invokeDesktop('checkpoint_draft', { input });
-  },
+  openFolderFile: (folderId, path) => readFile('open_folder_file', { input: { folderId, path } }),
+  readFile: (fileId) => readFile('read_file', { fileId }),
   async saveFile(input) {
     const result = await invokeDesktop('save_file', { input });
-    if (!isSaveFileResult(result) || result.editRevision !== input.editRevision) {
-      throw invalidResponse();
-    }
+    if (!isSaveReceipt(result, input.editRevision)) throw invalidResponse();
     return result;
+  },
+  async saveAs(input) {
+    const result = await invokeDesktop('save_as', { input });
+    if (result === null) return null;
+    if (!result || typeof result !== 'object' || !('kind' in result)) throw invalidResponse();
+    if (
+      result.kind === 'saved' &&
+      'receipt' in result &&
+      isSaveAsReceipt(result.receipt, input.editRevision)
+    ) {
+      return { kind: 'saved', receipt: result.receipt };
+    }
+    if (
+      result.kind === 'replace' &&
+      'token' in result &&
+      isRevision(result.token) &&
+      'target' in result &&
+      isFile(result.target)
+    ) {
+      return { kind: 'replace', token: result.token, target: result.target };
+    }
+    throw invalidResponse();
+  },
+  async replaceFile(input) {
+    const result = await invokeDesktop('replace_file', { input });
+    if (!isSaveAsReceipt(result, input.editRevision)) throw invalidResponse();
+    return result;
+  },
+  async restoreWorkspace() {
+    const result = await invokeDesktop('restore_workspace');
+    if (!isRestoration(result)) throw invalidResponse();
+    return result;
+  },
+  async checkpointWorkspace(input) {
+    const result = await invokeDesktop('checkpoint_workspace', { input });
+    if (!isCheckpointReceipt(result, input.sequence)) throw invalidResponse();
+    return result;
+  },
+  async onCloseRequested(listener) {
+    const unlisten = await listen('workspace-close-requested', listener);
+    try {
+      await invokeDesktop('arm_close');
+      return unlisten;
+    } catch (error) {
+      unlisten();
+      throw error;
+    }
+  },
+  async finishClose() {
+    await invokeDesktop('finish_close');
   },
 };

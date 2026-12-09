@@ -14,7 +14,7 @@
     "tokens": "node scripts/generate-tokens.mjs",
     "format": "prettier --write src scripts index.html package.json tsconfig.json vite.config.ts eslint.config.js .dependency-cruiser.cjs .prettierrc.json src-tauri/tauri.conf.json .github/workflows",
     "format:check": "prettier --check src scripts index.html package.json tsconfig.json vite.config.ts eslint.config.js .dependency-cruiser.cjs .prettierrc.json src-tauri/tauri.conf.json .github/workflows",
-    "check:frontend": "npm run tokens && npm run format:check && tsc --noEmit && eslint . && depcruise src",
+    "check:frontend": "npm run tokens && npm run format:check && tsc --noEmit && eslint . && depcruise src && node scripts/check-workspace-contract.mjs",
     "check:rust": "cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check && cargo clippy --manifest-path src-tauri/Cargo.toml --locked --all-targets -- -D warnings && cargo test --manifest-path src-tauri/Cargo.toml --locked",
     "check": "npm run check:frontend && npm run check:rust"
   },

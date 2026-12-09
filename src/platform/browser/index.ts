@@ -1,20 +1,29 @@
 import sample from './sample.md?raw';
 
-import type { DesktopHost, FileSnapshot, Theme } from '../contract';
+import type { DesktopHost, FileSnapshot, Theme, WorkspaceCheckpoint } from '../contract';
+
+const samples: FileSnapshot[] = [
+  { fileId: 'sample', displayPath: '/示例/编辑样例.md', markdown: sample, version: '0' },
+  {
+    fileId: 'nested',
+    displayPath: '/示例/参考/编辑样例.md',
+    markdown: '# 参考文档\n\n第二个标签。\n',
+    version: '0',
+  },
+];
 
 export function createBrowserHost(): DesktopHost {
-  // 浏览器预览仅使用合成文档及内存文件。
   let theme: Theme = 'system';
   let version = 0;
-  let nextFileId = 0;
-  let file: FileSnapshot = {
-    fileId: 'browser-sample',
-    displayPath: '编辑样例.md',
-    markdown: sample,
-    version: String(version),
-    recoveryConflict: false,
-    recoveryUnverified: false,
-  };
+  let generation = 0;
+  let saved: WorkspaceCheckpoint | undefined;
+  const files = new Map(samples.map((file) => [file.fileId, file]));
+  const folder = { folderId: 'samples', name: '示例', displayPath: '/示例' };
+  function getFile(fileId: string) {
+    const file = files.get(fileId);
+    if (!file) throw { code: 'notFound' };
+    return file;
+  }
   return {
     appearance: {
       async getTheme() {
@@ -25,21 +34,100 @@ export function createBrowserHost(): DesktopHost {
       },
     },
     documents: {
-      async pickDocument() {
-        file = { ...file, fileId: `browser-sample-${++nextFileId}` };
-        return file;
+      async chooseFiles() {
+        return { files: samples.map((file) => getFile(file.fileId)), failures: [] };
       },
-      async recoverDraft() {
-        return null;
+      async takeOpenRequests() {
+        return { files: [], failures: [] };
       },
-      async checkpointDraft() {},
+      async onOpenRequests() {
+        return () => {};
+      },
+      async chooseFolder() {
+        return folder;
+      },
+      async listFolder(_folderId, path) {
+        return path.length
+          ? [
+              {
+                name: '编辑样例.md',
+                displayPath: '/示例/参考/编辑样例.md',
+                path: ['参考', '编辑样例.md'],
+                directory: false,
+              },
+            ]
+          : [
+              { name: '参考', displayPath: '/示例/参考', path: ['参考'], directory: true },
+              {
+                name: '编辑样例.md',
+                displayPath: '/示例/编辑样例.md',
+                path: ['编辑样例.md'],
+                directory: false,
+              },
+            ];
+      },
+      async openFolderFile(_folderId, path) {
+        return getFile(path.length > 1 ? 'nested' : 'sample');
+      },
+      async readFile(fileId) {
+        return getFile(fileId);
+      },
       async saveFile(input) {
-        if (input.fileId !== file.fileId || input.expectedVersion !== file.version) {
-          throw { code: 'fileConflict' };
-        }
-        file = { ...file, markdown: input.markdown, version: String(++version) };
-        return { version: file.version, editRevision: input.editRevision };
+        const file = getFile(input.fileId);
+        if (input.expectedVersion !== file.version) throw { code: 'fileConflict' };
+        const next = { ...file, markdown: input.markdown, version: String(++version) };
+        files.set(file.fileId, next);
+        return { version: next.version, editRevision: input.editRevision };
       },
+      async saveAs(input) {
+        const id = String(++version);
+        const file = {
+          fileId: id,
+          displayPath: `/示例/${input.suggestedName}`,
+          markdown: input.markdown,
+          version: id,
+        };
+        files.set(id, file);
+        return { kind: 'saved', receipt: { file, editRevision: input.editRevision } };
+      },
+      async replaceFile() {
+        throw { code: 'notAuthorized' };
+      },
+      async restoreWorkspace() {
+        return {
+          generation: ++generation,
+          activeTabId: saved?.activeTabId ?? null,
+          tabs: (saved?.tabs ?? []).map((tab) => ({
+            ...tab,
+            file: tab.fileId ? getFile(tab.fileId) : null,
+            issue: null,
+          })),
+          folderTree:
+            (saved?.folderTree && {
+              root: folder,
+              expandedDirectories: saved.folderTree.expandedDirectories,
+              issue: null,
+            }) ||
+            null,
+          sidebars: saved?.sidebars ?? { fileTree: false, outline: false },
+          issues: [],
+        };
+      },
+      async checkpointWorkspace(input) {
+        const previous = new Map(saved?.tabs.map((tab) => [tab.tabId, tab.draft]));
+        saved = {
+          ...input,
+          tabs: input.tabs.map(({ retainDraft, ...tab }) => ({
+            ...tab,
+            draft: retainDraft ? (previous.get(tab.tabId) ?? null) : tab.draft,
+          })),
+        };
+        return { sequence: input.sequence, draftFailures: [] };
+      },
+      async onCloseRequested() {
+        return () => {};
+      },
+      async finishClose() {},
     },
     async showWorkspace() {},
   };

@@ -1,18 +1,25 @@
-import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react';
 
+import type { VisualRecovery } from '../../platform/contract';
 import type { EditorMode, EditorSnapshot } from './surface/contracts';
 import { createEditorSession, type EditorSession } from './surface/session';
 
 import './surface/editor.css';
 
 export interface EditorSurfaceHandle {
+  ready(): boolean;
+  focus(): void;
   capture(): EditorSnapshot | null;
   confirmSavedMarkdown(markdown: string): void;
   switchMode(): Promise<EditorMode | null>;
 }
 
 interface EditorSurfaceProps {
+  active: boolean;
   markdown: string;
+  initialOffset: number;
+  preferredMode: EditorMode | null;
+  visualRecovery?: VisualRecovery;
   onEdit: () => void;
   onMode: (mode: EditorMode | null) => void;
   onCompositionChange: (composing: boolean) => void;
@@ -20,21 +27,76 @@ interface EditorSurfaceProps {
 }
 
 export function EditorSurface({
+  active,
   markdown,
+  initialOffset,
+  preferredMode,
+  visualRecovery,
   onEdit,
   onMode,
   onCompositionChange,
   ref,
 }: EditorSurfaceProps) {
-  const source = useRef<HTMLDivElement>(null);
-  const visual = useRef<HTMLDivElement>(null);
+  const host = useRef<HTMLDivElement>(null);
+  const container = useRef<HTMLDivElement | null>(null);
   const session = useRef<EditorSession | null>(null);
+  const start = useRef({ markdown, initialOffset, preferredMode, visualRecovery });
+  const callbacks = useRef({ onEdit, onMode });
   const compositionFrame = useRef(0);
-  const [mode, setMode] = useState<EditorMode | null>(null);
+
+  useLayoutEffect(() => {
+    callbacks.current = { onEdit, onMode };
+  }, [onEdit, onMode]);
   const [failed, setFailed] = useState(false);
 
+  useLayoutEffect(() => {
+    const holder = document.createElement('div');
+    const visual = document.createElement('div');
+    const source = document.createElement('div');
+    visual.className = 'editor-surface__visual';
+    source.className = 'editor-surface__source';
+    holder.append(visual, source);
+    container.current = holder;
+    const initial = start.current;
+    const editor = createEditorSession(
+      { source, visual },
+      initial.markdown,
+      initial.initialOffset,
+      initial.preferredMode,
+      () => callbacks.current.onEdit(),
+      initial.visualRecovery,
+    );
+    session.current = editor;
+    void editor
+      .start()
+      .then((opened) => {
+        if (opened && session.current === editor) callbacks.current.onMode(opened);
+      })
+      .catch(() => {
+        if (session.current === editor) {
+          setFailed(true);
+          callbacks.current.onMode(null);
+        }
+      });
+    return () => {
+      holder.remove();
+      container.current = null;
+      session.current = null;
+      editor.dispose();
+    };
+  }, []);
+
+  useLayoutEffect(() => {
+    // 只把活动标签接入 DOM，离开的编辑器实例保留撤销栈及选区。
+    const holder = container.current;
+    if (active && host.current && holder) host.current.append(holder);
+    session.current?.setActive(active);
+    return () => {
+      if (active) holder?.remove();
+    };
+  }, [active]);
+
   function finishComposition() {
-    // WebKit 的组合输入事件先到达 React，编辑器随后同步落定的正文。
     if (session.current?.finishComposition() === false) {
       compositionFrame.current = requestAnimationFrame(finishComposition);
       return;
@@ -42,57 +104,34 @@ export function EditorSurface({
     onCompositionChange(false);
   }
 
-  useEffect(() => {
-    if (!source.current || !visual.current) return;
-    const editor = createEditorSession(
-      { source: source.current, visual: visual.current },
-      markdown,
-      onEdit,
-    );
-    session.current = editor;
-    void editor
-      .start()
-      .then((opened) => {
-        if (opened && session.current === editor) setMode(opened);
-      })
-      .catch(() => {
-        if (session.current === editor) setFailed(true);
-      });
-    return () => {
-      session.current = null;
-      editor.dispose();
-    };
-  }, [markdown, onEdit]);
-
-  useEffect(() => {
-    onMode(mode);
-  }, [mode, onMode]);
-
   useEffect(
     () => () => {
       cancelAnimationFrame(compositionFrame.current);
-      onCompositionChange(false);
+      if (active) onCompositionChange(false);
     },
-    [onCompositionChange],
+    [active, onCompositionChange],
   );
 
   useImperativeHandle(
     ref,
     () => ({
+      ready: () => session.current?.ready() ?? false,
+      focus: () => session.current?.focus(),
       capture: () => session.current?.capture() ?? null,
       confirmSavedMarkdown: (markdown) => session.current?.confirmSavedMarkdown(markdown),
       async switchMode() {
         const next = (await session.current?.switchMode()) ?? null;
-        if (next) setMode(next);
+        if (next) onMode(next);
         return next;
       },
     }),
-    [],
+    [onMode],
   );
 
   return (
     <div
       className="editor-surface"
+      hidden={!active}
       onCompositionStartCapture={() => {
         cancelAnimationFrame(compositionFrame.current);
         session.current?.beginComposition();
@@ -103,9 +142,26 @@ export function EditorSurface({
         compositionFrame.current = requestAnimationFrame(finishComposition);
       }}
     >
-      {failed && <p role="alert">编辑器未能打开。请重新打开文件。</p>}
-      <div ref={visual} className="editor-surface__visual" />
-      <div ref={source} className="editor-surface__source" />
+      {failed &&
+        (visualRecovery ? (
+          <div role="alert">
+            <p>此可视草稿无法用当前编辑器打开。恢复记录仍可复制。</p>
+            <details>
+              <summary>查看恢复记录</summary>
+              <label>
+                进入可视编辑时的 Markdown
+                <textarea readOnly value={markdown} />
+              </label>
+              <label>
+                可视草稿结构
+                <textarea readOnly value={visualRecovery.documentJson} />
+              </label>
+            </details>
+          </div>
+        ) : (
+          <p role="alert">编辑器未能打开。请重新打开文件。</p>
+        ))}
+      <div ref={host} />
     </div>
   );
 }

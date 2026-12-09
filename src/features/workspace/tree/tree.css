@@ -1,0 +1,39 @@
+.file-tree {
+  display: grid;
+  gap: var(--ln-space-2);
+}
+
+.file-tree__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ln-space-1);
+}
+
+.file-tree__branch {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.file-tree__branch .file-tree__branch {
+  padding-inline-start: var(--ln-space-2);
+}
+
+.file-tree__entry {
+  display: flex;
+  inline-size: 100%;
+  justify-content: flex-start;
+  text-align: start;
+}
+
+.file-tree__entry span:last-child,
+.file-tree > strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.file-tree__entry[aria-current='page'] {
+  background: var(--ln-color-accent-soft);
+  color: var(--ln-color-accent-on-soft);
+}

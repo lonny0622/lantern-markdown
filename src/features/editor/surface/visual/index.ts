@@ -18,8 +18,9 @@ import { getMarkdown } from '@milkdown/kit/utils';
 
 import type { EditorInstance, EditorSnapshot, OnEdit } from '../contracts';
 import { trackCommittedEdits } from '../edit-tracker';
-import { splitMarkdown } from '../markdown-text';
+import { shouldOpenAsSource, splitMarkdown } from '../markdown-text';
 import { keepBlockSpacing, keepsUntouchedSource, patchParagraphs } from './markdown-source';
+import { captureVisualRecovery, restoreVisualRecovery } from './recovery';
 
 import '@milkdown/kit/prose/view/style/prosemirror.css';
 import '@milkdown/kit/prose/tables/style/tables.css';
@@ -83,7 +84,15 @@ export async function createVisualEditor(
   }
   const view = editor.ctx.get(editorViewCtx);
   const baseline = view.state.doc;
-  const tracker = trackCommittedEdits(baseline, onEdit);
+  if (initial.visualRecovery) {
+    try {
+      restoreVisualRecovery(view, initial.visualRecovery.structure);
+    } catch (error) {
+      await editor.destroy().catch(() => undefined);
+      throw error;
+    }
+  }
+  const tracker = trackCommittedEdits(view.state.doc, onEdit);
   let compositionBaseline: EditorState | undefined;
   edits.tracker = tracker;
   const parse = editor.ctx.get(sourceParserCtx);
@@ -119,65 +128,93 @@ export async function createVisualEditor(
     view.dispatch(view.state.tr.setSelection(Selection.near(view.state.doc.resolve(position))));
   }
 
-  select(body, initial.offset);
+  if (!initial.visualRecovery) select(body, initial.offset);
+
+  function captureMarkdown(): EditorSnapshot {
+    const { $head } = view.state.selection;
+    const index = $head.index(0);
+    const within = $head.depth > 0 ? $head.pos - $head.start(1) : 0;
+    const original = markdownSourceKey.getState(view.state)?.current;
+    if (equivalentMarkdown(baseline, view.state.doc)) {
+      const block = original?.blocks?.[index];
+      return {
+        markdown: initial.markdown,
+        offset: block ? lfOffset(body, Math.min(block.from + within, block.to)) : 0,
+        safeToSave: true,
+      };
+    }
+    const patch =
+      original &&
+      patchParagraphs({
+        original,
+        baseline,
+        current: view.state.doc,
+        selectedIndex: index,
+        lineSeparator,
+        parse,
+        serializeBlock: (from, to) => editor.action(getMarkdown({ from, to })),
+      });
+    if (patch) {
+      const { markdown, block } = patch;
+      return {
+        markdown: bom + markdown,
+        offset: block ? lfOffset(markdown, Math.min(block.from + within, block.to)) : 0,
+        safeToSave: true,
+      };
+    }
+
+    let markdown = editor.action(getMarkdown());
+    let current = parse(markdown);
+    if (original && current.source) {
+      const withOriginalSpacing = keepBlockSpacing(original, current.source);
+      if (withOriginalSpacing !== markdown) {
+        const preserved = parse(withOriginalSpacing);
+        if (preserved.doc.eq(current.doc)) {
+          markdown = withOriginalSpacing;
+          current = preserved;
+        }
+      }
+    }
+    const block = current.source?.blocks?.[index];
+    const normalized = markdown.replace(/\r?\n/g, lineSeparator);
+    const parsed =
+      normalized !== markdown && current.source ? parse(normalized).source : current.source;
+    return {
+      markdown: bom + normalized,
+      offset: block ? lfOffset(markdown, Math.min(block.from + within, block.to)) : 0,
+      safeToSave: equivalentMarkdown(current.doc, view.state.doc),
+      needsFormatReview:
+        !original || !parsed || !keepsUntouchedSource(original, parsed, baseline, view.state.doc),
+    };
+  }
 
   return {
     capture() {
-      const { $head } = view.state.selection;
-      const index = $head.index(0);
-      const within = $head.depth > 0 ? $head.pos - $head.start(1) : 0;
-      const original = markdownSourceKey.getState(view.state)?.current;
-      if (equivalentMarkdown(baseline, view.state.doc)) {
-        const block = original?.blocks?.[index];
-        return {
-          markdown: initial.markdown,
-          offset: block ? lfOffset(body, Math.min(block.from + within, block.to)) : 0,
-          safeToSave: true,
-        };
+      let snapshot: EditorSnapshot;
+      try {
+        snapshot = captureMarkdown();
+      } catch {
+        snapshot = { markdown: initial.markdown, offset: initial.offset, safeToSave: false };
       }
-      const patch =
-        original &&
-        patchParagraphs({
-          original,
-          baseline,
-          current: view.state.doc,
-          selectedIndex: index,
-          lineSeparator,
-          parse,
-          serializeBlock: (from, to) => editor.action(getMarkdown({ from, to })),
-        });
-      if (patch) {
-        const { markdown, block } = patch;
-        return {
-          markdown: bom + markdown,
-          offset: block ? lfOffset(markdown, Math.min(block.from + within, block.to)) : 0,
-          safeToSave: true,
-        };
+      // 即使序列化可以往返，某些生成的标记会让普通打开进入源码模式。
+      if (
+        snapshot.safeToSave &&
+        !snapshot.needsFormatReview &&
+        !shouldOpenAsSource(snapshot.markdown)
+      ) {
+        return snapshot;
       }
-
-      let markdown = editor.action(getMarkdown());
-      let current = parse(markdown);
-      if (original && current.source) {
-        const withOriginalSpacing = keepBlockSpacing(original, current.source);
-        if (withOriginalSpacing !== markdown) {
-          const preserved = parse(withOriginalSpacing);
-          if (preserved.doc.eq(current.doc)) {
-            markdown = withOriginalSpacing;
-            current = preserved;
-          }
-        }
-      }
-      const block = current.source?.blocks?.[index];
-      const normalized = markdown.replace(/\r?\n/g, lineSeparator);
-      const parsed =
-        normalized !== markdown && current.source ? parse(normalized).source : current.source;
       return {
-        markdown: bom + normalized,
-        offset: block ? lfOffset(markdown, Math.min(block.from + within, block.to)) : 0,
-        safeToSave: equivalentMarkdown(current.doc, view.state.doc),
-        needsFormatReview:
-          !original || !parsed || !keepsUntouchedSource(original, parsed, baseline, view.state.doc),
+        ...snapshot,
+        visualRecovery: {
+          originalMarkdown: initial.markdown,
+          structure: captureVisualRecovery(view),
+        },
       };
+    },
+    selectionKey() {
+      const { anchor, head } = view.state.selection;
+      return `${anchor}:${head}`;
     },
     isComposing: () => view.composing,
     beginComposition() {

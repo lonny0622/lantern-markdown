@@ -12,9 +12,16 @@ const ERROR_CODES = [
   'notAuthorized',
   'unsupportedEncoding',
   'fileConflict',
-  'draftInUse',
+  'fileInUse',
+  'targetAlreadyOpen',
+  'writeUncertain',
+  'staleCheckpoint',
 ] as const;
 export type DesktopErrorCode = (typeof ERROR_CODES)[number];
+
+export function isDesktopErrorCode(value: unknown): value is DesktopErrorCode {
+  return ERROR_CODES.some((code) => code === value);
+}
 
 export interface DesktopError {
   code: DesktopErrorCode;
@@ -56,8 +63,6 @@ export interface FileSnapshot {
   displayPath: string;
   markdown: string;
   version: string;
-  recoveryConflict: boolean;
-  recoveryUnverified: boolean;
 }
 
 export interface SaveFileInput {
@@ -67,19 +72,142 @@ export interface SaveFileInput {
   editRevision: number;
 }
 
-export interface DiscardDraftInput {
-  fileId: string;
-  expectedVersion: string;
-}
-
 export interface SaveFileResult {
   version: string;
   editRevision: number;
 }
 
+export type DocumentMode = 'visual' | 'source';
+
+export interface SourcePosition {
+  offset: number;
+  scrollTop: number;
+}
+
+export interface SidebarState {
+  fileTree: boolean;
+  outline: boolean;
+}
+
+export interface OpenBatch {
+  files: FileSnapshot[];
+  failures: { displayPath: string; error: DesktopError }[];
+}
+
+export interface FolderRoot {
+  folderId: string;
+  name: string;
+  displayPath: string;
+}
+
+export interface FolderEntry {
+  name: string;
+  displayPath: string;
+  path: string[];
+  directory: boolean;
+}
+
+export interface FolderTree {
+  folderId: string;
+  expandedDirectories: string[][];
+}
+
+export interface RestoredFolder {
+  root: FolderRoot;
+  expandedDirectories: string[][];
+  issue: DesktopErrorCode | null;
+}
+
+export interface VisualRecovery {
+  editorSchemaVersion: number;
+  documentJson: string;
+  anchor: number;
+  head: number;
+}
+
+export interface WorkspaceDraftContent {
+  markdown: string;
+  visualRecovery?: VisualRecovery;
+}
+
+export interface WorkspaceDraft extends WorkspaceDraftContent {
+  editRevision: number;
+  baseVersion: string | null;
+}
+
+export interface CheckpointTab {
+  tabId: string;
+  title: string;
+  fileId: string | null;
+  mode: DocumentMode | null;
+  position: SourcePosition;
+  draft: WorkspaceDraft | null;
+  retainDraft?: boolean;
+}
+
+export interface RestoredTab extends CheckpointTab {
+  file: FileSnapshot | null;
+  issue: DesktopErrorCode | null;
+}
+
+export interface WorkspaceRestoration {
+  generation: number;
+  activeTabId: string | null;
+  tabs: RestoredTab[];
+  folderTree: RestoredFolder | null;
+  sidebars: SidebarState;
+  issues: DesktopErrorCode[];
+}
+
+export interface WorkspaceCheckpoint {
+  generation: number;
+  sequence: number;
+  activeTabId: string | null;
+  tabs: CheckpointTab[];
+  folderTree: FolderTree | null;
+  sidebars: SidebarState;
+}
+
+export interface CheckpointReceipt {
+  sequence: number;
+  draftFailures: { tabId: string; code: DesktopErrorCode }[];
+}
+
+export interface SaveAsInput {
+  suggestedName: string;
+  openFileIds: string[];
+  markdown: string;
+  editRevision: number;
+}
+
+export interface SaveAsReceipt {
+  file: FileSnapshot;
+  editRevision: number;
+}
+
+export type SaveAsOutcome =
+  | { kind: 'saved'; receipt: SaveAsReceipt }
+  | { kind: 'replace'; token: number; target: FileSnapshot };
+
+export interface ReplaceFileInput {
+  token: number;
+  markdown: string;
+  editRevision: number;
+}
+
 export interface DocumentFiles {
-  pickDocument(discard?: DiscardDraftInput): Promise<FileSnapshot | null>;
-  recoverDraft(): Promise<FileSnapshot | null>;
-  checkpointDraft(input: SaveFileInput): Promise<void>;
+  chooseFiles(): Promise<OpenBatch>;
+  takeOpenRequests(): Promise<OpenBatch>;
+  onOpenRequests(listener: () => void): Promise<() => void>;
+  chooseFolder(): Promise<FolderRoot | null>;
+  listFolder(folderId: string, path: string[]): Promise<FolderEntry[]>;
+  openFolderFile(folderId: string, path: string[]): Promise<FileSnapshot>;
+  readFile(fileId: string): Promise<FileSnapshot>;
   saveFile(input: SaveFileInput): Promise<SaveFileResult>;
+  saveAs(input: SaveAsInput): Promise<SaveAsOutcome | null>;
+  replaceFile(input: ReplaceFileInput): Promise<SaveAsReceipt>;
+  restoreWorkspace(): Promise<WorkspaceRestoration>;
+  checkpointWorkspace(input: WorkspaceCheckpoint): Promise<CheckpointReceipt>;
+  onCloseRequested(listener: () => void): Promise<() => void>;
+  finishClose(): Promise<void>;
 }

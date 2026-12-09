@@ -1,49 +1,133 @@
-use std::sync::Arc;
+use std::{path::PathBuf, sync::Arc};
 
 use tauri::{State, WebviewWindow};
 use tauri_plugin_dialog::DialogExt;
 
 use crate::{
     contracts::{
-        DesktopError, DiscardDraftInput, ErrorCode, FileSnapshot, SaveFileInput, SaveFileResult,
+        workspace::{
+            Checkpoint, CheckpointReceipt, FolderEntry, FolderInput, FolderRoot, OpenBatch,
+            OpenFailure, ReplaceFileInput, Restoration, SaveAsInput, SaveAsOutcome, SaveAsResult,
+        },
+        DesktopError, ErrorCode, FileSnapshot, SaveFileInput, SaveFileResult,
     },
-    documents::Documents,
+    documents::{is_markdown, Documents, OpenRequests, MARKDOWN_EXTENSIONS},
+    folders::Folders,
+    workspace::Workspace,
 };
 
-async fn with_documents<T: Send + 'static>(
-    documents: State<'_, Arc<Documents>>,
-    operation: impl FnOnce(&Documents) -> Result<T, ErrorCode> + Send + 'static,
+async fn blocking<T: Send + 'static>(
+    operation: impl FnOnce() -> Result<T, ErrorCode> + Send + 'static,
 ) -> Result<T, DesktopError> {
-    let documents = Arc::clone(&documents);
-    tauri::async_runtime::spawn_blocking(move || operation(&documents).map_err(DesktopError::new))
+    tauri::async_runtime::spawn_blocking(move || operation().map_err(DesktopError::new))
         .await
         .map_err(|_| DesktopError::new(ErrorCode::HostUnavailable))?
 }
 
+fn open_batch(documents: &Documents, paths: Vec<PathBuf>) -> OpenBatch {
+    let mut batch = OpenBatch::default();
+    for path in paths {
+        let result = if is_markdown(&path) {
+            documents.open(&path)
+        } else {
+            Err(ErrorCode::InvalidInput)
+        };
+        match result {
+            Ok(file) => batch.files.push(file),
+            Err(error) => batch.failures.push(OpenFailure {
+                display_path: path.to_string_lossy().into_owned(),
+                error: DesktopError::new(error),
+            }),
+        }
+    }
+    batch
+}
+
 #[tauri::command]
-pub(crate) async fn pick_document(
+pub(crate) async fn choose_files(
     window: WebviewWindow,
     documents: State<'_, Arc<Documents>>,
-    discard: Option<DiscardDraftInput>,
-) -> Result<Option<FileSnapshot>, DesktopError> {
-    with_documents(documents, move |documents| {
+) -> Result<OpenBatch, DesktopError> {
+    let documents = Arc::clone(&documents);
+    blocking(move || {
         let selection = window
             .dialog()
             .file()
             .set_title("打开 Markdown")
             .set_parent(&window)
-            .add_filter(
-                "Markdown 或文本",
-                &["md", "markdown", "mdown", "mkd", "txt"],
-            )
-            .blocking_pick_file();
-        let Some(selection) = selection else {
-            return Ok(None);
-        };
-        let path = selection.into_path().map_err(|_| ErrorCode::InvalidInput)?;
-        documents.open(&path, discard).map(Some)
+            .add_filter("Markdown 或文本", MARKDOWN_EXTENSIONS)
+            .blocking_pick_files();
+        let paths = selection
+            .unwrap_or_default()
+            .into_iter()
+            .filter_map(|path| path.into_path().ok())
+            .collect();
+        Ok(open_batch(&documents, paths))
     })
     .await
+}
+
+#[tauri::command]
+pub(crate) async fn take_open_requests(
+    documents: State<'_, Arc<Documents>>,
+    pending: State<'_, OpenRequests>,
+) -> Result<OpenBatch, DesktopError> {
+    let paths = std::mem::take(
+        &mut *pending
+            .0
+            .lock()
+            .map_err(|_| DesktopError::new(ErrorCode::HostUnavailable))?,
+    );
+    let documents = Arc::clone(&documents);
+    blocking(move || Ok(open_batch(&documents, paths))).await
+}
+
+#[tauri::command]
+pub(crate) async fn choose_folder(
+    window: WebviewWindow,
+    folders: State<'_, Arc<Folders>>,
+) -> Result<Option<FolderRoot>, DesktopError> {
+    let folders = Arc::clone(&folders);
+    blocking(move || {
+        window
+            .dialog()
+            .file()
+            .set_title("打开文件夹")
+            .set_parent(&window)
+            .blocking_pick_folder()
+            .map(|target| folders.open(&target.into_path().map_err(|_| ErrorCode::InvalidInput)?))
+            .transpose()
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn list_folder(
+    folders: State<'_, Arc<Folders>>,
+    input: FolderInput,
+) -> Result<Vec<FolderEntry>, DesktopError> {
+    let folders = Arc::clone(&folders);
+    blocking(move || folders.list(input)).await
+}
+
+#[tauri::command]
+pub(crate) async fn open_folder_file(
+    folders: State<'_, Arc<Folders>>,
+    documents: State<'_, Arc<Documents>>,
+    input: FolderInput,
+) -> Result<FileSnapshot, DesktopError> {
+    let folders = Arc::clone(&folders);
+    let documents = Arc::clone(&documents);
+    blocking(move || documents.open(&folders.selected_file(&input)?)).await
+}
+
+#[tauri::command]
+pub(crate) async fn read_file(
+    documents: State<'_, Arc<Documents>>,
+    file_id: String,
+) -> Result<FileSnapshot, DesktopError> {
+    let documents = Arc::clone(&documents);
+    blocking(move || documents.read(&file_id)).await
 }
 
 #[tauri::command]
@@ -51,23 +135,74 @@ pub(crate) async fn save_file(
     documents: State<'_, Arc<Documents>>,
     input: SaveFileInput,
 ) -> Result<SaveFileResult, DesktopError> {
-    with_documents(documents, move |documents| documents.save(input)).await
+    let documents = Arc::clone(&documents);
+    blocking(move || documents.save(input)).await
 }
 
 #[tauri::command]
-pub(crate) async fn recover_draft(
+pub(crate) async fn save_as(
+    window: WebviewWindow,
     documents: State<'_, Arc<Documents>>,
-) -> Result<Option<FileSnapshot>, DesktopError> {
-    with_documents(documents, Documents::recover_draft).await
-}
-
-#[tauri::command]
-pub(crate) async fn checkpoint_draft(
-    documents: State<'_, Arc<Documents>>,
-    input: SaveFileInput,
-) -> Result<(), DesktopError> {
-    with_documents(documents, move |documents| {
-        documents.checkpoint_draft(input)
+    input: SaveAsInput,
+) -> Result<Option<SaveAsOutcome>, DesktopError> {
+    let documents = Arc::clone(&documents);
+    blocking(move || {
+        let selected = window
+            .dialog()
+            .file()
+            .set_title("另存为")
+            .set_parent(&window)
+            .add_filter("Markdown", MARKDOWN_EXTENSIONS)
+            .set_file_name(input.suggested_name)
+            .blocking_save_file();
+        selected
+            .map(|target| {
+                let path = target.into_path().map_err(|_| ErrorCode::InvalidInput)?;
+                if !is_markdown(&path) {
+                    return Err(ErrorCode::InvalidInput);
+                }
+                documents.save_as(
+                    &path,
+                    input.markdown,
+                    input.edit_revision,
+                    &input.open_file_ids,
+                )
+            })
+            .transpose()
     })
     .await
+}
+
+#[tauri::command]
+pub(crate) async fn replace_file(
+    documents: State<'_, Arc<Documents>>,
+    input: ReplaceFileInput,
+) -> Result<SaveAsResult, DesktopError> {
+    let documents = Arc::clone(&documents);
+    blocking(move || documents.replace_file(input)).await
+}
+
+#[tauri::command]
+pub(crate) async fn restore_workspace(
+    documents: State<'_, Arc<Documents>>,
+    folders: State<'_, Arc<Folders>>,
+    workspace: State<'_, Arc<Workspace>>,
+) -> Result<Restoration, DesktopError> {
+    let documents = Arc::clone(&documents);
+    let folders = Arc::clone(&folders);
+    let workspace = Arc::clone(&workspace);
+    blocking(move || workspace.restore(&documents, &folders)).await
+}
+
+#[tauri::command]
+pub(crate) async fn checkpoint_workspace(
+    documents: State<'_, Arc<Documents>>,
+    folders: State<'_, Arc<Folders>>,
+    workspace: State<'_, Arc<Workspace>>,
+    input: Checkpoint,
+) -> Result<CheckpointReceipt, DesktopError> {
+    let documents = Arc::clone(&documents);
+    let folders = Arc::clone(&folders);
+    let workspace = Arc::clone(&workspace);
+    blocking(move || workspace.checkpoint(input, &documents, &folders)).await
 }

@@ -1,21 +1,36 @@
-import { useCallback, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react';
-
 import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type MouseEvent,
+} from 'react';
+
+import { describeDocumentError, isDirty, useDocumentSession } from '../../features/documents';
+import { recoveryContent, type EditorMode, type EditorSurfaceHandle } from '../../features/editor';
+import { useTranslationProbe } from '../../features/translation';
+import {
+  DocumentTabs,
+  FileTree,
   SidebarPanel,
   SIDEBAR_LABELS,
+  useFileTree,
   useSidebarLayout,
   useSidebarPreferences,
+  useWorkspaceCheckpoint,
   type Sidebar,
 } from '../../features/workspace';
-import { useDocumentSession, useDraftCheckpoint } from '../../features/documents';
-import { EditorSurface, type EditorMode, type EditorSurfaceHandle } from '../../features/editor';
-import { useTranslationProbe } from '../../features/translation';
-import type { DocumentFiles } from '../../platform/contract';
+import { toDesktopError, type DocumentFiles, type FolderEntry } from '../../platform/contract';
 import { Button, Notice } from '../../ui/primitives';
 import type { Appearance } from '../appearance';
-import { AppearanceDialog } from './appearance-dialog';
 import { useDocumentActions } from '../commands/use-document-actions';
+import { AppearanceDialog } from './appearance-dialog';
 import { DocumentDecisionDialog } from './document-decision';
+import { DocumentPane } from './document-pane';
+import { useWorkspaceEvents, useWorkspaceStartup } from './use-workspace-lifecycle';
 
 import './workspace.css';
 
@@ -27,21 +42,13 @@ interface WorkspaceProps {
 
 export function Workspace({ appearance, files, browserPreview }: WorkspaceProps) {
   const documents = useDocumentSession(files);
-  const editor = useRef<EditorSurfaceHandle>(null);
-  const [mode, setMode] = useState<EditorMode | null>(null);
-  const [switching, setSwitching] = useState(false);
+  const { document, state, restore, setMode, setNotice } = documents;
+  const editorHosts = useRef(new Map<string, EditorSurfaceHandle>());
   const [composing, setComposing] = useState(false);
-  const translation = useTranslationProbe(documents.document?.fileId, documents.revision);
-  const { setComposing: setTranslationComposing } = translation;
-  const onCompositionChange = useCallback(
-    (active: boolean) => {
-      appearance.setComposing(active);
-      setTranslationComposing(active);
-      setComposing(active);
-    },
-    [appearance, setTranslationComposing],
-  );
-  const theme = useSyncExternalStore(appearance.subscribe, appearance.getSnapshot);
+  const closing = useRef(false);
+  const editorArea = useRef<HTMLElement>(null);
+  const focusOpenedTreeDocument = useRef(false);
+  const pendingScroll = useRef<{ tabId: string; offset: number } | null>(null);
   const frame = useRef<HTMLDivElement>(null);
   const settings = useRef<HTMLDialogElement>(null);
   const settingsTrigger = useRef<HTMLButtonElement>(null);
@@ -49,6 +56,207 @@ export function Workspace({ appearance, files, browserPreview }: WorkspaceProps)
   const outlineToggle = useRef<HTMLButtonElement>(null);
   const [expanded, setExpanded] = useSidebarPreferences();
   const sidebars = useSidebarLayout(frame, expanded, setExpanded);
+  const tree = useFileTree(files);
+  const { restore: restoreTree } = tree;
+  const { generation, starting } = useWorkspaceStartup({
+    files,
+    restore,
+    restoreTree,
+    setExpanded,
+    setNotice,
+  });
+  const theme = useSyncExternalStore(appearance.subscribe, appearance.getSnapshot);
+  const translation = useTranslationProbe(document?.tabId, document?.revision ?? 0);
+  const { setComposing: setTranslationComposing } = translation;
+  const compositionChanged = useCallback(
+    (active: boolean) => {
+      appearance.setComposing(active);
+      setTranslationComposing(active);
+      setComposing(active);
+    },
+    [appearance, setTranslationComposing],
+  );
+
+  const register = useCallback((tabId: string, editor: EditorSurfaceHandle | null) => {
+    if (editor) editorHosts.current.set(tabId, editor);
+    else editorHosts.current.delete(tabId);
+  }, []);
+
+  function getEditor(tabId = documents.getState().activeTabId ?? '') {
+    return editorHosts.current.get(tabId) ?? null;
+  }
+
+  function freeze() {
+    const tabId = documents.getState().activeTabId;
+    if (!tabId) return true;
+    const snapshot = getEditor(tabId)?.capture();
+    documents.remember(
+      tabId,
+      {
+        offset: snapshot?.offset ?? documents.getPosition(tabId)?.offset ?? 0,
+        scrollTop:
+          pendingScroll.current?.tabId === tabId
+            ? pendingScroll.current.offset
+            : Math.max(0, Math.round(editorArea.current?.scrollTop ?? 0)),
+      },
+      recoveryContent(snapshot ?? null),
+    );
+    return documents.hasDrafts();
+  }
+
+  function finishClose() {
+    void files
+      .finishClose()
+      .catch((error) => setNotice(describeDocumentError(toDesktopError(error).code)));
+  }
+
+  const actions = useDocumentActions({
+    files,
+    documents,
+    getEditor,
+    freeze,
+    finishClose,
+    composing,
+  });
+  const { flush, request } = useWorkspaceCheckpoint({
+    files,
+    generation,
+    blocked: composing || actions.switching || documents.busy,
+    capture() {
+      freeze();
+      return {
+        activeTabId: documents.getState().activeTabId,
+        tabs: documents.checkpointTabs(),
+        folderTree: tree.folder
+          ? {
+              folderId: tree.folder.root.folderId,
+              expandedDirectories: tree.folder.expandedDirectories,
+            }
+          : null,
+        sidebars: { fileTree: expanded['file-tree'], outline: expanded.outline },
+      };
+    },
+    report: setNotice,
+  });
+
+  function handleClose() {
+    if (closing.current) return;
+    if (actions.blocked) {
+      setNotice('请先完成正在进行的输入或文件操作，再关闭窗口。');
+      return;
+    }
+    closing.current = true;
+    const before = documents.getState();
+    const recoverable = freeze();
+    request();
+    void flush().then((stored) => {
+      closing.current = false;
+      const latest = documents.getState();
+      if (latest !== before) {
+        setNotice('关闭前工作区发生变化，请再次关闭窗口。');
+      } else if (recoverable && stored) {
+        finishClose();
+      } else {
+        actions.confirmCloseWorkspace();
+      }
+    });
+  }
+
+  useWorkspaceEvents({
+    files,
+    starting,
+    blocked: actions.blocked,
+    addFiles: actions.addFiles,
+    requestClose: handleClose,
+    setNotice,
+  });
+
+  useEffect(() => {
+    if (!starting && !composing && !actions.switching && !documents.busy) request();
+  }, [
+    starting,
+    composing,
+    actions.switching,
+    documents.busy,
+    state,
+    tree.folder,
+    expanded,
+    request,
+  ]);
+
+  const activeId = state.activeTabId;
+  const editorVersion = document?.editorVersion;
+  const activeMode = document?.mode;
+  const modeChanged = useCallback(
+    (tabId: string, mode: EditorMode | null) => {
+      setMode(tabId, mode);
+      if (mode && pendingScroll.current?.tabId === tabId && editorArea.current) {
+        editorArea.current.scrollTop = pendingScroll.current.offset;
+        pendingScroll.current = null;
+      }
+    },
+    [setMode],
+  );
+
+  const restoreScroll = useEffectEvent(() => {
+    const area = editorArea.current;
+    pendingScroll.current = null;
+    if (!area || !document) return;
+    const offset =
+      documents.getPosition(document.tabId)?.scrollTop ?? document.initialPosition.scrollTop;
+    if (getEditor(document.tabId)?.ready()) area.scrollTop = offset;
+    else {
+      area.scrollTop = 0;
+      pendingScroll.current = { tabId: document.tabId, offset };
+    }
+  });
+
+  useLayoutEffect(() => {
+    restoreScroll();
+  }, [activeId, editorVersion]);
+
+  const onShortcut = useEffectEvent((event: KeyboardEvent) => {
+    if (
+      !(event.metaKey || event.ctrlKey) ||
+      event.altKey ||
+      event.isComposing ||
+      starting ||
+      actions.blocked ||
+      settings.current?.open
+    )
+      return;
+    switch (event.key.toLowerCase()) {
+      case 'o':
+        event.preventDefault();
+        if (event.shiftKey) void chooseFolder();
+        else void actions.open();
+        break;
+      case 's':
+        event.preventDefault();
+        actions.saveActive(event.shiftKey);
+        break;
+      case 'w':
+        if (!activeId) break;
+        event.preventDefault();
+        actions.closeTab(activeId);
+        break;
+    }
+  });
+
+  useEffect(() => {
+    const keyboard = (event: KeyboardEvent) => onShortcut(event);
+    window.addEventListener('keydown', keyboard);
+    return () => window.removeEventListener('keydown', keyboard);
+  }, []);
+
+  async function chooseFolder() {
+    if (actions.blocked || starting) return;
+    const root = await documents.run(() => files.chooseFolder());
+    if (!root) return;
+    restoreTree({ root, expandedDirectories: [], issue: null });
+    if (!sidebars.inline['file-tree'] && sidebars.overlay !== 'file-tree')
+      sidebars.toggle('file-tree');
+  }
 
   function openSettings(event: MouseEvent<HTMLButtonElement>) {
     settingsTrigger.current = event.currentTarget;
@@ -61,8 +269,30 @@ export function Workspace({ appearance, files, browserPreview }: WorkspaceProps)
     trigger.current?.focus();
   }
 
+  const visibleOverlay = sidebars.overlay;
+  const treeVisible = sidebars.inline['file-tree'] || visibleOverlay === 'file-tree';
+  const outlineVisible = sidebars.inline.outline || visibleOverlay === 'outline';
+
+  async function openFromTree(entry: FolderEntry) {
+    if (!tree.folder || !(await actions.openTreeFile(tree.folder.root.folderId, entry))) return;
+    if (visibleOverlay === 'file-tree') {
+      focusOpenedTreeDocument.current = true;
+      sidebars.close('file-tree');
+    }
+  }
+
+  const focusEditorAfterOverlay = useEffectEvent(() => {
+    if (visibleOverlay || !focusOpenedTreeDocument.current) return;
+    focusOpenedTreeDocument.current = false;
+    getEditor()?.focus();
+  });
+
+  useLayoutEffect(() => {
+    focusEditorAfterOverlay();
+  }, [visibleOverlay, activeId]);
+
   function renderSidebar(sidebar: Sidebar) {
-    const isOverlay = sidebars.overlay === sidebar;
+    const isOverlay = visibleOverlay === sidebar;
     if (!isOverlay && !sidebars.inline[sidebar]) return null;
     return (
       <SidebarPanel
@@ -70,47 +300,22 @@ export function Workspace({ appearance, files, browserPreview }: WorkspaceProps)
         overlay={isOverlay}
         trigger={sidebar === 'file-tree' ? fileTreeToggle : outlineToggle}
         close={() => sidebars.close(sidebar)}
-      />
+      >
+        {sidebar === 'file-tree' && (
+          <FileTree
+            tree={tree}
+            activePath={document?.displayPath ?? null}
+            disabled={starting || actions.blocked}
+            choose={() => void chooseFolder()}
+            open={(entry) => void openFromTree(entry)}
+          />
+        )}
+      </SidebarPanel>
     );
   }
 
-  const {
-    documentDecision,
-    requestOpenDocument,
-    requestSaveDocument,
-    resolveDocumentDecision,
-    switchMode,
-  } = useDocumentActions({
-    documents,
-    editor,
-    composing,
-    switching,
-    setSwitching,
-    resetMode: () => setMode(null),
-  });
-
-  const captureDraft = useCallback(() => editor.current?.capture() ?? null, []);
-  useDraftCheckpoint({
-    fileId: documents.document?.fileId,
-    dirty: documents.dirty,
-    paused:
-      documents.busy ||
-      !mode ||
-      switching ||
-      composing ||
-      documentDecision !== null ||
-      documents.document?.recoveryUnverified === true,
-    captureMarkdown: captureDraft,
-    write: documents.checkpoint,
-    reportError: documents.setNotice,
-  });
-
-  const filename = documents.document?.displayPath.split(/[\\/]/).at(-1);
   const openLabel = browserPreview ? '打开样例' : '打开文件';
-
-  const visibleOverlay = sidebars.overlay;
-  const treeVisible = sidebars.inline['file-tree'] || visibleOverlay === 'file-tree';
-  const outlineVisible = sidebars.inline.outline || visibleOverlay === 'outline';
+  const saveDisabled = !document?.editorReady || actions.blocked;
 
   return (
     <div className="workspace" ref={frame}>
@@ -140,6 +345,14 @@ export function Workspace({ appearance, files, browserPreview }: WorkspaceProps)
         </nav>
       </header>
 
+      <DocumentTabs
+        tabs={state.tabs.map((tab) => ({ ...tab, dirty: isDirty(tab) }))}
+        activeTabId={activeId}
+        disabled={actions.blocked}
+        activate={actions.activate}
+        close={actions.closeTab}
+      />
+
       <div className="workspace__body">
         {visibleOverlay && (
           <button
@@ -151,51 +364,79 @@ export function Workspace({ appearance, files, browserPreview }: WorkspaceProps)
           />
         )}
         {renderSidebar('file-tree')}
-        <main className="workspace__editor" aria-label="编辑区">
-          {documents.document ? (
+        <main
+          className="workspace__editor"
+          aria-label="编辑区"
+          ref={editorArea}
+          onScroll={request}
+          inert={visibleOverlay !== null}
+        >
+          {document ? (
             <>
               <div className="workspace__document-toolbar">
-                <span className="workspace__filename" title={documents.document.displayPath}>
-                  {filename}
-                  {documents.dirty ? ' · 未保存' : ''}
-                  {documents.recovered ? ' · 已恢复草稿' : ''}
-                </span>
-                <Button
-                  onClick={requestOpenDocument}
-                  disabled={documents.busy || switching || documentDecision !== null}
+                <span
+                  className="workspace__filename"
+                  title={document.displayPath ?? document.title}
                 >
+                  {document.title}
+                  {documents.dirty ? ' · 未保存' : ''}
+                  {document.restored ? ' · 已恢复草稿' : ''}
+                </span>
+                <Button onClick={() => void actions.open()} disabled={actions.blocked}>
                   {openLabel}
                 </Button>
-                <Button
-                  onClick={() => void switchMode()}
-                  disabled={!mode || switching || documents.busy || documentDecision !== null}
-                >
-                  {mode === 'source' ? '可视编辑' : '查看源码'}
+                <Button onClick={() => void actions.switchMode()} disabled={saveDisabled}>
+                  {activeMode === 'source' ? '可视编辑' : '查看源码'}
                 </Button>
                 <Button
                   variant="primary"
-                  onClick={requestSaveDocument}
-                  disabled={!mode || switching || documents.busy || documentDecision !== null}
+                  onClick={() => actions.saveActive()}
+                  disabled={saveDisabled}
                 >
                   保存
                 </Button>
-                {mode === 'visual' && (
+                <Button onClick={() => actions.saveActive(true)} disabled={saveDisabled}>
+                  另存为
+                </Button>
+                {activeMode === 'visual' && (
                   <Button onClick={translation.start} disabled={translation.pending}>
                     延迟译文测试
                   </Button>
                 )}
               </div>
-              {documents.notice && <Notice kind="error">{documents.notice}</Notice>}
-              <div className="workspace__document">
-                <EditorSurface
-                  key={documents.document.fileId}
-                  ref={editor}
-                  markdown={documents.document.markdown}
-                  onEdit={documents.markEdited}
-                  onMode={setMode}
-                  onCompositionChange={onCompositionChange}
-                />
-                {mode === 'visual' && (translation.pending || translation.visible) && (
+              {documents.notice && (
+                <Notice kind="error">
+                  {documents.notice}{' '}
+                  {document.fileId && (
+                    <Button onClick={() => void actions.reviewDisk()} disabled={actions.blocked}>
+                      核对磁盘版本
+                    </Button>
+                  )}
+                </Notice>
+              )}
+              <div
+                className="workspace__document"
+                role="tabpanel"
+                id="active-document"
+                aria-labelledby={`tab-${document.tabId}`}
+              >
+                {document.issue && (
+                  <Notice kind="info">{describeDocumentError(document.issue)}</Notice>
+                )}
+                {state.tabs
+                  .filter((tab) => tab.visited)
+                  .map((tab) => (
+                    <DocumentPane
+                      key={`${tab.tabId}:${tab.editorVersion}`}
+                      tab={tab}
+                      active={tab.tabId === activeId}
+                      register={register}
+                      markEdited={documents.markEdited}
+                      modeChanged={modeChanged}
+                      compositionChanged={compositionChanged}
+                    />
+                  ))}
+                {activeMode === 'visual' && (translation.pending || translation.visible) && (
                   <output className="workspace__translation-probe" aria-live="polite">
                     {translation.visible ? '模拟译文 · 延迟结果已经返回。' : '等待模拟译文'}
                   </output>
@@ -207,9 +448,16 @@ export function Workspace({ appearance, files, browserPreview }: WorkspaceProps)
               <section className="empty-workspace" aria-labelledby="workspace-title">
                 <span className="lantern-mark lantern-mark--large" aria-hidden="true" />
                 <h1 id="workspace-title">灯下 Markdown</h1>
-                <p>未打开文档</p>
-                <Button variant="primary" onClick={requestOpenDocument} disabled={documents.busy}>
+                <p>{starting ? '正在恢复工作区…' : '未打开文档'}</p>
+                <Button
+                  variant="primary"
+                  onClick={() => void actions.open()}
+                  disabled={starting || actions.blocked}
+                >
                   {openLabel}
+                </Button>
+                <Button onClick={() => void chooseFolder()} disabled={starting || actions.blocked}>
+                  打开文件夹
                 </Button>
                 {documents.notice && <Notice kind="error">{documents.notice}</Notice>}
               </section>
@@ -218,10 +466,13 @@ export function Workspace({ appearance, files, browserPreview }: WorkspaceProps)
         </main>
         {renderSidebar('outline')}
       </div>
-
       <footer className="workspace__status">
         <span>
-          {mode === 'visual' ? '可视编辑' : mode === 'source' ? 'Markdown 源码' : '空工作区'}
+          {activeMode === 'visual'
+            ? '可视编辑'
+            : activeMode === 'source'
+              ? 'Markdown 源码'
+              : '空工作区'}
         </span>
         <span>{theme.effective === 'dark' ? '深色' : '浅色'}</span>
       </footer>
@@ -231,7 +482,11 @@ export function Workspace({ appearance, files, browserPreview }: WorkspaceProps)
         state={theme}
         onClose={() => settingsTrigger.current?.focus()}
       />
-      <DocumentDecisionDialog decision={documentDecision} onClose={resolveDocumentDecision} />
+      <DocumentDecisionDialog
+        decision={actions.decision}
+        canSaveTab={document?.editorReady ?? false}
+        onClose={actions.resolve}
+      />
     </div>
   );
 }

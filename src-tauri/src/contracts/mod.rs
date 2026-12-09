@@ -1,3 +1,5 @@
+pub(crate) mod workspace;
+
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
@@ -28,7 +30,10 @@ pub(crate) enum ErrorCode {
     NotAuthorized,
     UnsupportedEncoding,
     FileConflict,
-    DraftInUse,
+    FileInUse,
+    TargetAlreadyOpen,
+    WriteUncertain,
+    StaleCheckpoint,
 }
 
 impl DesktopError {
@@ -47,8 +52,6 @@ pub(crate) struct FileSnapshot {
     pub display_path: String,
     pub markdown: String,
     pub version: String,
-    pub recovery_conflict: bool,
-    pub recovery_unverified: bool,
 }
 
 #[derive(Deserialize)]
@@ -58,13 +61,6 @@ pub(crate) struct SaveFileInput {
     pub expected_version: String,
     pub markdown: String,
     pub edit_revision: u64,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct DiscardDraftInput {
-    pub file_id: String,
-    pub expected_version: String,
 }
 
 #[derive(Serialize)]

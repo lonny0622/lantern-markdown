@@ -2,7 +2,7 @@
 
 | 状态 | 对应源码范围 | 创建日期 | 最后更新 |
 | --- | --- | --- | --- |
-| 草案，M0 模块边界已落地 | `src/`、`src-tauri/`，后续验收放入 `tests/` | 2026-12-08 | 2026-12-08 |
+| 草案，M2 工作区模块已落地 | `src/`、`src-tauri/`，后续验收放入 `tests/` | 2026-12-08 | 2026-12-09 |
 
 <a id="purpose"></a>
 ## 一. 目标与方案
@@ -32,13 +32,10 @@ src/
 │   ├── workspace/
 │   │   ├── tabs/
 │   │   ├── layout/
-│   │   └── checkpoint/
-│   ├── explorer/
 │   │   ├── tree/
-│   │   └── view/
-│   ├── documents/
-│   │   ├── session/
 │   │   └── persistence/
+│   ├── documents/
+│   │   └── session/
 │   ├── editor/
 │   │   ├── surface/
 │   │   │   ├── visual/
@@ -62,9 +59,8 @@ src/
 | 模块 | 持有的状态及主要出口 |
 | --- | --- |
 | `app` | 应用启动、关闭流程、菜单与快捷键路由。装配平台客户端与各功能，把用户动作交给对应入口。窗口外壳负责摆放面板。`appearance` 协调主题选择与宿主偏好写入，共享样式及系统主题订阅在 `ui/theme`。 |
-| `workspace` | `tabs` 持有标签顺序和活动标签标识，`layout` 持有两侧栏偏好，`checkpoint` 负责整份工作区快照的时机、序号和提交。快照的编辑内容由文档会话与编辑器提供。 |
-| `explorer` | 持有根目录、目录分支、加载与失败状态、已展开路径。打开树中文档时向应用层发出对应文件意图，与系统打开复用相同的标签激活流程。 |
-| `documents` | `session` 按已有 `TabId` 持有文件授权标识、保存基线、对应磁盘版本和保存状态。`persistence` 协调冻结待保存快照、校验候选结果、写入、另存为和冲突恢复。 |
+| `workspace` | `tabs` 呈现标签、状态和关闭入口，`layout` 管理两侧栏和窄窗口覆盖布局，`tree` 持有根目录与分支状态，`persistence` 负责工作区快照的时机、序号和提交。 |
+| `documents` | `session` 统一管理标签顺序、活动标签、文件授权、磁盘基线及每个标签的书签和草稿。应用层 `app/commands` 协调保存核对和关闭确认，通过会话执行保存或替换。 |
 | `editor` | 持有各标签的编辑状态、组合输入状态、选区、编辑修订号和模式内撤销历史。`markdown` 维护原文往返与位置映射，`outline` 维护标题索引与定位，`preview` 管理异步预览的加载、作废和展示。 |
 | `translation` | 按标签持有双语开关、请求代次、分段任务、结果和重试状态。`settings` 持有翻译配置表单及连接测试状态。请求层通过分段快照和标识工作，通过编辑器入口提交只读译文。 |
 | `platform` | `contract` 维护前端一侧的桌面接口和传输类型，`tauri` 实现命令调用与事件接收。测试装配按同一接口替换宿主。 |
@@ -93,17 +89,15 @@ src-tauri/
     ├── main.rs
     ├── lib.rs
     ├── host/
-    │   ├── activation/
-    │   └── window/
+    │   └── lifecycle.rs
     ├── commands/
     ├── contracts/
     ├── documents/
-    │   ├── access/
-    │   ├── reading/
-    │   └── saving/
+    │   └── disk.rs
+    ├── folders/
     ├── workspace/
-    │   ├── checkpoint/
-    │   └── restore/
+    │   ├── legacy.rs
+    │   └── storage.rs
     ├── preferences/
     ├── translation/
     │   ├── requests/
@@ -118,8 +112,9 @@ src-tauri/
 
 | 服务 | 归属和协作 |
 | --- | --- |
-| `documents` | `access` 发放并核对 `FileId`、`FolderId` 和授权路径，`reading` 读 UTF-8 文档与直接目录子项，`saving` 按文件串行并执行业务版本比较和保存决策。通过 `platform/filesystem` 调用平台文件原语。 |
-| `workspace` | 持有版本化会话、草稿清单和提交队列。恢复时通过 `documents` 的受信接口重建文件和目录授权。草稿的数据写入和会话提交由工作区负责。 |
+| `documents` | 按规范路径发放 `FileId` 并持有逐文件写锁。`disk` 负责 UTF-8 读取、版本检查、同目录临时写入与原子替换。 |
+| `folders` | 授权当前工作区根目录，验证相对路径并按需列出直接子项。 |
+| `workspace` | 持有版本化会话、草稿清单和提交队列。恢复时通过 `documents` 和 `folders` 重建授权。`storage` 持有清单和草稿格式，`legacy` 只读导入 M1 草稿。 |
 | `preferences` | `preferences.json` 的唯一写入方。主题更新、翻译配置提交在同一处串行合入，避免两个服务各自覆盖整个偏好文件。 |
 | `translation` | `requests` 管理请求与取消，`provider` 负责 OpenAI 兼容接口和错误映射，`configuration` 校验生效配置和凭据变更，调用偏好服务提交配置，通过 `platform/credentials` 访问系统凭据。 |
 | `platform` | `filesystem` 提供路径身份查询、同目录临时写入、平台文件替换等原语，`credentials` 提供系统密钥读写。平台原语通过需要它的功能入口约定，特殊系统分支留在相应子目录。 |
@@ -135,20 +130,20 @@ src-tauri/
 
 ### 4.1 打开和保存一份文档
 
-从系统或树中发起打开时，`app/commands` 将文件请求送到宿主。Rust 返回文件快照或错误，应用层交给 `documents/session` 建立文件基线，再由 `workspace/tabs` 激活相应标签，`editor` 挂载当前快照。同一文件的去重保留现有文档会话。
+从系统或树中发起打开时，`app/commands` 将文件请求送到宿主。Rust 返回文件快照或错误，应用层交给 `documents/session` 建立文件基线，由同一个文档会话更新活动标签，`editor` 挂载当前快照。同一文件的去重保留现有文档会话。
 
-保存时，`documents/persistence` 请求当前修订的不可变快照。可视模式的原文检查由 `editor/markdown` 提供。快照通过检查后交给 Rust，`documents/saving` 比较文件版本并完成替换。回执交还原标签的文档会话。工作区根据保存状态触发新的检查点，期间新增的编辑仍显示未保存。[保存与冲突流程](20261208-desktop-editor-spec.md#file-save)
+保存时，`app/commands` 请求当前修订的不可变快照。可视模式的原文检查由 `editor/markdown` 提供。快照通过检查后交给 Rust，`documents/disk` 比较文件版本并完成替换。回执交还原标签的文档会话。工作区根据保存状态触发新的检查点，期间新增的编辑仍显示未保存。[保存与冲突流程](20261208-desktop-editor-spec.md#file-save)
 
 ### 4.2 工作区恢复和双语更新
 
-恢复时，`workspace/checkpoint` 提供标签、文件树和面板位置快照的汇总入口。宿主负责恢复磁盘版本并标明草稿冲突或授权失败。应用层用返回的数据分别恢复标签、文档会话和侧栏，仅为活动标签挂载编辑视图。[草稿与会话恢复](20261208-desktop-editor-spec.md#workspace-recovery)
+恢复时，`workspace/persistence` 提供标签、文件树和面板位置快照的汇总入口。宿主负责恢复磁盘版本并标明草稿冲突或授权失败。应用层用返回的数据分别恢复标签、文档会话和侧栏，首次访问时建立对应编辑器实例。切换时保留已访问实例与撤销记录，仅把活动编辑器挂入 DOM。[草稿与会话恢复](20261208-desktop-editor-spec.md#workspace-recovery)
 
 开启双语后，装配层连接编辑器的提交订阅和 `translation/requests`。请求层合并连续输入，读取已提交的段落快照。结果由任务模块验证设置版本、标签和原文，再经编辑器公开入口显示。编辑器以当前组合输入和修订号判断何时安全应用视图装饰。切换文档或关闭双语时，应用层更新任务上下文并移除对应译文，光标和正文历史继续由编辑器管理。[逐段双语策略](20261208-desktop-editor-spec.md#translation)
 
 <a id="module-growth"></a>
 ## 五. 模块如何增长
 
-1. **先判断业务归属，再给文件命名。** 表格导航进入 `editor/surface/visual/` 的表格扩展，目录展开和刷新进入 `explorer/tree/`，冲突恢复进入 `documents/persistence/`。文件名在其目录内描述单一职责。比如表格扩展确实需要分别维护键盘导航、命令和视图时，可在 `visual/table/` 内使用 `navigation.ts`、`commands.ts`、`view.tsx`。
+1. **先判断业务归属，再给文件命名。** 表格导航进入 `editor/surface/visual/` 的表格扩展，目录展开和刷新进入 `workspace/tree/`，冲突恢复进入 `app/commands/`。文件名在其目录内描述单一职责。比如表格扩展确实需要分别维护键盘导航、命令和视图时，可在 `visual/table/` 内使用 `navigation.ts`、`commands.ts`、`view.tsx`。
 2. **按变化原因拆分。** 当一个目录开始同时维护不同状态、不同生命周期的副作用，或出现一串靠相同前缀辨认的文件时，检查能否形成一个有明确入口的子模块。一起变化的规则、实现与单元测试相邻放置。
 3. **向上提取要有实际调用方。** 两个业务模块都有相同且稳定的需求时，按职责提取共享部件。纯交互组件放 `ui`，系统能力放 `platform`，业务规则留在拥有它的模块。避免把缺少归属的文件堆到通用工具目录。
 4. **包边界用于真实隔离。** 首版采用模块入口、测试和依赖检查。出现第二个消费端、独立发布要求，或 Rust 模块确实需要独立编译限制依赖时，再单独评估包或 crate。目录深度和文件数用来发现问题，具体拆分依据是状态所有权和变更边界。
@@ -171,4 +166,5 @@ Rust 首版以编译可见性限制内部访问，以无 Tauri 窗口的服务�
 
 | 日期 | 变更摘要 | 关联模块 / 说明 |
 | --- | --- | --- |
+| 2026-12-09 | 记录多文档会话、目录授权、检查点和窗口事件的实现边界 | [工作区恢复](20261208-desktop-editor-spec.md#workspace-recovery) |
 | 2026-12-08 | 细化前端与 Rust 目录、状态所有权、模块依赖及拆分规则 | [首版技术规格](20261208-desktop-editor-spec.md#architecture) |

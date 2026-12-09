@@ -1,106 +1,225 @@
-import { useState, type RefObject } from 'react';
+import { useState } from 'react';
 
-import type { useDocumentSession } from '../../features/documents';
+import { isDirty, type useDocumentSession } from '../../features/documents';
 import type { EditorSurfaceHandle } from '../../features/editor';
+import type { DocumentFiles, FileSnapshot, FolderEntry, OpenBatch } from '../../platform/contract';
+
+interface SaveIntent {
+  tabId: string;
+  saveAs: boolean;
+  closeAfter: boolean;
+}
 
 export type DocumentDecision =
-  | { type: 'discard'; recovered: boolean }
-  | { type: 'review'; original: string | null; candidate: string }
-  | { type: 'recover-source'; original: string | null; candidate: string };
+  | { type: 'close-tab'; tabId: string; title: string }
+  | { type: 'close-workspace' }
+  | { type: 'replace'; token: number; file: FileSnapshot; candidate: string; intent: SaveIntent }
+  | { type: 'review'; original: string | null; candidate: string; intent: SaveIntent }
+  | { type: 'recover-source'; original: string | null; candidate: string }
+  | {
+      type: 'disk-conflict';
+      tabId: string;
+      revision: number;
+      file: FileSnapshot;
+      candidate: string;
+    };
+
+export type DecisionResult = 'cancel' | 'confirm' | 'discard' | 'save';
 
 interface DocumentActionOptions {
+  files: DocumentFiles;
   documents: ReturnType<typeof useDocumentSession>;
-  editor: RefObject<EditorSurfaceHandle | null>;
+  getEditor(tabId?: string): EditorSurfaceHandle | null;
+  freeze(): boolean;
+  finishClose(): void;
   composing: boolean;
-  switching: boolean;
-  setSwitching(value: boolean): void;
-  resetMode(): void;
 }
 
 export function useDocumentActions({
+  files,
   documents,
-  editor,
+  getEditor,
+  freeze,
+  finishClose,
   composing,
-  switching,
-  setSwitching,
-  resetMode,
 }: DocumentActionOptions) {
-  const [documentDecision, setDocumentDecision] = useState<DocumentDecision | null>(null);
+  const [decision, setDecision] = useState<DocumentDecision | null>(null);
+  const [switching, setSwitching] = useState(false);
+  const blocked = composing || switching || documents.busy || decision !== null;
 
-  function requestOpenDocument() {
-    if (composing || documentDecision) return;
-    if (documents.dirty) {
-      setDocumentDecision({ type: 'discard', recovered: documents.recovered });
-      return;
-    }
-    void openDocument();
+  function addFiles(batch: OpenBatch) {
+    freeze();
+    documents.addFiles(batch);
   }
 
-  async function openDocument(options?: Parameters<typeof documents.open>[0]) {
-    if (await documents.open(options)) resetMode();
+  async function open() {
+    if (blocked) return;
+    const batch = await documents.run(() => files.chooseFiles());
+    if (batch) addFiles(batch);
   }
 
-  function requestSaveDocument() {
-    if (documentDecision) return;
-    if (documents.document?.recoveryUnverified) {
-      documents.setNotice('旧版草稿可复制查看，无法直接写回原文件。');
-      return;
+  async function openTreeFile(folderId: string, item: FolderEntry) {
+    if (blocked) return false;
+    const file = await documents.run(() => files.openFolderFile(folderId, item.path));
+    if (!file) return false;
+    addFiles({ files: [file], failures: [] });
+    return true;
+  }
+
+  function activate(tabId: string) {
+    if (blocked || tabId === documents.getState().activeTabId) return;
+    freeze();
+    documents.activate(tabId);
+  }
+
+  function closeTab(tabId: string) {
+    if (blocked) return;
+    const tab = documents.getState().tabs.find((item) => item.tabId === tabId);
+    if (!tab) return;
+    if (isDirty(tab)) {
+      activate(tabId);
+      setDecision({ type: 'close-tab', tabId, title: tab.title });
+    } else {
+      documents.remove(tabId);
     }
-    const snapshot = editor.current?.capture();
-    if (!snapshot) {
+  }
+
+  function saveActive(saveAs = false) {
+    const tabId = documents.getState().activeTabId;
+    if (!blocked && tabId) prepareSave({ tabId, saveAs, closeAfter: false });
+  }
+
+  function prepareSave(intent: SaveIntent) {
+    const tab = documents.getState().tabs.find((item) => item.tabId === intent.tabId);
+    const snapshot = getEditor(intent.tabId)?.capture();
+    if (!tab || !snapshot) {
       documents.setNotice('请先结束当前输入，再保存。');
       return;
     }
     if (!snapshot.safeToSave || snapshot.needsFormatReview) {
-      setDocumentDecision({
-        type: snapshot.safeToSave ? 'review' : 'recover-source',
-        original: documents.document?.savedMarkdown ?? null,
-        candidate: snapshot.markdown,
+      const sources = { original: tab.savedMarkdown, candidate: snapshot.markdown };
+      setDecision(
+        snapshot.safeToSave
+          ? { type: 'review', ...sources, intent }
+          : { type: 'recover-source', ...sources },
+      );
+      return;
+    }
+    void save(intent, snapshot.markdown);
+  }
+
+  async function save(intent: SaveIntent, markdown: string, replaceToken?: number) {
+    const result = await documents.save(intent.tabId, markdown, intent.saveAs, replaceToken);
+    if (!result) return;
+    if (typeof result === 'object') {
+      setDecision({
+        type: 'replace',
+        token: result.token,
+        file: result.target,
+        candidate: markdown,
+        intent,
       });
       return;
     }
-    void saveDocument(snapshot.markdown);
+    getEditor(intent.tabId)?.confirmSavedMarkdown(markdown);
+    const tab = documents.getState().tabs.find((item) => item.tabId === intent.tabId);
+    if (intent.closeAfter && tab && !isDirty(tab)) documents.remove(intent.tabId);
   }
 
-  async function saveDocument(markdown: string) {
-    if (await documents.save(markdown)) editor.current?.confirmSavedMarkdown(markdown);
+  async function reviewDisk() {
+    const tab = documents.document;
+    if (blocked || !tab?.fileId) return;
+    const fileId = tab.fileId;
+    const file = await documents.run(() => files.readFile(fileId));
+    if (!file) return;
+    const latest = documents.getState().tabs.find((item) => item.tabId === tab.tabId);
+    if (!latest) return;
+    const snapshot = getEditor(tab.tabId)?.capture();
+    if (latest.markdown !== null && !snapshot) {
+      documents.setNotice('请先结束当前输入，再核对磁盘版本。');
+      return;
+    }
+    setDecision({
+      type: 'disk-conflict',
+      tabId: tab.tabId,
+      revision: latest.revision,
+      file,
+      candidate: snapshot?.markdown ?? '',
+    });
   }
 
-  function resolveDocumentDecision(confirmed: boolean) {
-    const decision = documentDecision;
-    setDocumentDecision(null);
-    if (!confirmed || !decision) return;
-    if (decision.type === 'discard') {
-      void openDocument({ discardCurrentDraft: true });
-    } else if (decision.type === 'review') {
-      const current = editor.current?.capture();
-      if (current?.safeToSave && current.markdown === decision.candidate) {
-        void saveDocument(current.markdown);
-      } else {
-        documents.setNotice('正文已更新，请重新核对保存版本。');
+  async function reloadDisk(decision: Extract<DocumentDecision, { type: 'disk-conflict' }>) {
+    const file = await documents.run(() => files.readFile(decision.file.fileId));
+    if (!file) return;
+    if (file.version !== decision.file.version) {
+      documents.setNotice('磁盘版本再次变化，请重新核对。');
+      return;
+    }
+    const latest = documents.getState().tabs.find((item) => item.tabId === decision.tabId);
+    if (
+      !latest ||
+      latest.revision !== decision.revision ||
+      (latest.markdown !== null && !getEditor(decision.tabId)?.capture())
+    ) {
+      documents.setNotice('正文或输入状态已变化，请重新核对后再载入。');
+      return;
+    }
+    documents.reload(decision.tabId, file);
+  }
+
+  function resolve(result: DecisionResult) {
+    setDecision(null);
+    if (!decision || result === 'cancel') return;
+    switch (decision.type) {
+      case 'close-tab':
+        if (result === 'discard') documents.remove(decision.tabId);
+        if (result === 'save')
+          prepareSave({ tabId: decision.tabId, closeAfter: true, saveAs: false });
+        break;
+      case 'review': {
+        const current = getEditor(decision.intent.tabId)?.capture();
+        if (current?.safeToSave && current.markdown === decision.candidate)
+          void save(decision.intent, current.markdown);
+        else documents.setNotice('正文已更新，请重新核对保存版本。');
+        break;
       }
+      case 'replace': {
+        const current = getEditor(decision.intent.tabId)?.capture();
+        if (current?.safeToSave && current.markdown === decision.candidate)
+          void save(decision.intent, current.markdown, decision.token);
+        else documents.setNotice('正文已更新，请重新核对另存为版本。');
+        break;
+      }
+      case 'disk-conflict':
+        void reloadDisk(decision);
+        break;
+      case 'close-workspace':
+        finishClose();
+        break;
+      case 'recover-source':
+        break;
     }
   }
 
   async function switchMode() {
-    if (!editor.current || switching) return;
+    const editor = getEditor();
+    if (!editor || blocked) return;
     documents.setNotice(null);
     setSwitching(true);
     try {
-      if (!(await editor.current.switchMode()))
-        documents.setNotice('请先结束当前输入，再切换模式。');
+      if (!(await editor.switchMode())) documents.setNotice('请先结束当前输入，再切换模式。');
     } catch (error) {
       const reason = error instanceof Error ? error.message : '';
       switch (reason) {
         case 'source-only-markdown':
-          documents.setNotice('此文件含需要保留的语法，样机使用源码模式。');
+          documents.setNotice('此文件含需要保留的语法，已保留源码模式。');
           break;
         case 'document-changed-during-switch':
           documents.setNotice('切换期间正文有新编辑或正在组字，请再次切换。');
           break;
         case 'unsafe-visual-markdown':
         case 'format-review-required':
-          requestSaveDocument();
+          saveActive();
           break;
         default:
           console.error('Editor mode switch failed', error);
@@ -112,10 +231,18 @@ export function useDocumentActions({
   }
 
   return {
-    documentDecision,
-    requestOpenDocument,
-    requestSaveDocument,
-    resolveDocumentDecision,
+    blocked,
+    switching,
+    decision,
+    resolve,
+    addFiles,
+    activate,
+    closeTab,
+    open,
+    openTreeFile,
+    saveActive,
+    reviewDisk,
     switchMode,
+    confirmCloseWorkspace: () => setDecision({ type: 'close-workspace' }),
   };
 }

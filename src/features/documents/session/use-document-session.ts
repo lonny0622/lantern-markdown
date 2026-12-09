@@ -1,161 +1,331 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 
 import {
   toDesktopError,
-  type DesktopErrorCode,
   type DocumentFiles,
+  type DocumentMode,
   type FileSnapshot,
+  type OpenBatch,
+  type SourcePosition,
+  type SaveAsOutcome,
+  type WorkspaceRestoration,
+  type WorkspaceDraftContent,
 } from '../../../platform/contract';
+import { describeDocumentError } from './errors';
+import {
+  documentName,
+  fromFile,
+  fromRestored,
+  isDirty,
+  type DocumentState,
+  type DocumentTab,
+  type TabBookmark,
+} from './model';
 
-interface OpenDocument extends FileSnapshot {
-  savedRevision: number;
-  savedMarkdown: string | null;
-}
+const MAX_WORKSPACE_TABS = 128;
 
-export function describeDocumentError(code: DesktopErrorCode): string {
-  switch (code) {
-    case 'fileConflict':
-      return '文件已被其他应用修改。请保留当前编辑并检查磁盘版本。';
-    case 'recoveryIncompatible':
-      return '本地草稿版本不兼容。';
-    case 'unsupportedEncoding':
-      return '此文件不是 UTF-8 文本，无法在样机中打开。';
-    case 'invalidInput':
-      return '文件类型不受支持，或超过样机的 8 MiB 上限。';
-    case 'notFound':
-      return '文件已移动或删除。';
-    case 'notAuthorized':
-      return '文件授权已失效或文件为只读。';
-    default:
-      return '暂时无法完成文件操作。';
-  }
+function selectTab(state: DocumentState, tabId: string | null): DocumentState {
+  return {
+    activeTabId: tabId,
+    tabs: state.tabs.map((tab) =>
+      tab.tabId === tabId && !tab.visited ? { ...tab, visited: true } : tab,
+    ),
+  };
 }
 
 export function useDocumentSession(files: DocumentFiles) {
-  const [document, setDocument] = useState<OpenDocument | null>(null);
-  const [revision, setRevision] = useState(0);
-  const [busy, setBusy] = useState(true);
-  const [recovered, setRecovered] = useState(false);
+  const current = useRef<DocumentState>({ tabs: [], activeTabId: null });
+  const [state, setState] = useState(current.current);
+  const bookmarks = useRef(new Map<string, TabBookmark>());
   const [notice, setNotice] = useState<string | null>(null);
-  const activeOperation = useRef(true);
-  const markEdited = useCallback(() => setRevision((current) => current + 1), []);
+  const [busy, setBusy] = useState(false);
+  const operation = useRef(false);
 
-  useEffect(() => {
-    let current = true;
-    void files
-      .recoverDraft()
-      .then(
-        (snapshot) => {
-          if (!current || !snapshot) return;
-          setDocument({ ...snapshot, savedRevision: 0, savedMarkdown: null });
-          setRevision(1);
-          setRecovered(true);
-          if (snapshot.recoveryUnverified) {
-            setNotice('旧版草稿可复制查看，无法直接写回原文件。');
-          } else if (snapshot.recoveryConflict) {
-            setNotice('原文件已移动或改动。可以复制恢复的草稿内容，原文件不会被覆盖。');
-          }
-        },
-        (error: unknown) => {
-          if (!current) return;
-          const code = toDesktopError(error).code;
-          setNotice(
-            code === 'fileConflict'
-              ? '草稿对应的磁盘文件已改动，本地草稿仍保留。'
-              : describeDocumentError(code),
-          );
-        },
-      )
-      .finally(() => {
-        if (!current) return;
-        activeOperation.current = false;
-        setBusy(false);
-      });
-    return () => {
-      current = false;
-    };
-  }, [files]);
+  const update = useCallback((change: (present: DocumentState) => DocumentState) => {
+    current.current = change(current.current);
+    setState(current.current);
+  }, []);
 
-  async function open({ discardCurrentDraft = false } = {}): Promise<boolean> {
-    if (activeOperation.current) return false;
-    activeOperation.current = true;
-    setBusy(true);
-    setNotice(null);
-    try {
-      const snapshot = await files.pickDocument(
-        document && discardCurrentDraft
-          ? { fileId: document.fileId, expectedVersion: document.version }
-          : undefined,
-      );
-      if (!snapshot) return false;
-      setRevision(0);
-      setRecovered(false);
-      setDocument({ ...snapshot, savedRevision: 0, savedMarkdown: snapshot.markdown });
-      return true;
-    } catch (error) {
-      setNotice(describeDocumentError(toDesktopError(error).code));
-      return false;
-    } finally {
-      activeOperation.current = false;
-      setBusy(false);
-    }
-  }
-
-  async function save(markdown: string) {
-    if (!document || activeOperation.current) return false;
-    activeOperation.current = true;
-    setBusy(true);
-    setNotice(null);
-    try {
-      const receipt = await files.saveFile({
-        fileId: document.fileId,
-        expectedVersion: document.version,
-        markdown,
-        editRevision: revision,
-      });
-      setDocument({
-        ...document,
-        version: receipt.version,
-        savedRevision: receipt.editRevision,
-        savedMarkdown: markdown,
-      });
-      setRecovered(false);
-      return true;
-    } catch (error) {
-      setNotice(describeDocumentError(toDesktopError(error).code));
-      return false;
-    } finally {
-      activeOperation.current = false;
-      setBusy(false);
-    }
-  }
-
-  const fileId = document?.fileId;
-  const version = document?.version;
-  const checkpoint = useCallback(
-    async (markdown: string) => {
-      if (!fileId || !version || activeOperation.current) return;
-      await files.checkpointDraft({
-        fileId,
-        expectedVersion: version,
-        markdown,
-        editRevision: revision,
-      });
+  const updateTab = useCallback(
+    (tabId: string, change: (tab: DocumentTab) => DocumentTab) => {
+      update((state) => ({
+        ...state,
+        tabs: state.tabs.map((tab) => (tab.tabId === tabId ? change(tab) : tab)),
+      }));
     },
-    [fileId, files, revision, version],
+    [update],
   );
 
+  const restore = useCallback(
+    (snapshot: WorkspaceRestoration) => {
+      bookmarks.current = new Map(
+        snapshot.tabs.map((tab) => [tab.tabId, { position: tab.position, draft: tab.draft }]),
+      );
+      update(() =>
+        selectTab(
+          { tabs: snapshot.tabs.map(fromRestored), activeTabId: null },
+          snapshot.activeTabId,
+        ),
+      );
+    },
+    [update],
+  );
+
+  const markEdited = useCallback(
+    (tabId: string) => updateTab(tabId, (tab) => ({ ...tab, revision: tab.revision + 1 })),
+    [updateTab],
+  );
+  const setMode = useCallback(
+    (tabId: string, mode: DocumentMode | null) => {
+      updateTab(tabId, (tab) => ({
+        ...tab,
+        mode: mode ?? tab.mode,
+        editorReady: mode !== null,
+      }));
+    },
+    [updateTab],
+  );
+
+  function addFiles(batch: OpenBatch) {
+    if (batch.failures.length) {
+      const first = batch.failures[0]!;
+      setNotice(`${documentName(first.displayPath)} · ${describeDocumentError(first.error.code)}`);
+    }
+    if (!batch.files.length) return;
+    let limitReached = false;
+    update((present) => {
+      const tabs = [...present.tabs];
+      let first: string | null = null;
+      for (const file of batch.files) {
+        const index = tabs.findIndex((tab) => tab.fileId === file.fileId);
+        const existing = tabs[index];
+        if (!existing && tabs.length >= MAX_WORKSPACE_TABS) {
+          limitReached = true;
+          continue;
+        }
+        if (existing && existing.markdown === null)
+          tabs[index] = {
+            ...fromFile(file, existing.tabId),
+            editorVersion: existing.editorVersion + 1,
+          };
+        const opened = existing ?? fromFile(file);
+        if (!existing) tabs.push(opened);
+        first ??= opened.tabId;
+      }
+      return first ? selectTab({ ...present, tabs }, first) : present;
+    });
+    if (limitReached) setNotice(`最多打开 ${MAX_WORKSPACE_TABS} 个标签，请先关闭部分文件。`);
+  }
+
+  function activate(tabId: string) {
+    if (current.current.activeTabId === tabId) return;
+    update((state) => {
+      return state.tabs.some((tab) => tab.tabId === tabId) ? selectTab(state, tabId) : state;
+    });
+    setNotice(null);
+  }
+
+  function remove(tabId: string) {
+    bookmarks.current.delete(tabId);
+    update((state) => {
+      const index = state.tabs.findIndex((tab) => tab.tabId === tabId);
+      if (index < 0) return state;
+      const tabs = state.tabs.filter((tab) => tab.tabId !== tabId);
+      const activeTabId =
+        state.activeTabId === tabId
+          ? (tabs[Math.min(index, tabs.length - 1)]?.tabId ?? null)
+          : state.activeTabId;
+      return selectTab({ ...state, tabs }, activeTabId);
+    });
+  }
+
+  async function run<T>(action: () => Promise<T>): Promise<T | undefined> {
+    if (operation.current) return undefined;
+    operation.current = true;
+    setBusy(true);
+    setNotice(null);
+    try {
+      return await action();
+    } catch (error) {
+      setNotice(describeDocumentError(toDesktopError(error).code));
+      return undefined;
+    } finally {
+      operation.current = false;
+      setBusy(false);
+    }
+  }
+
+  async function save(
+    tabId: string,
+    markdown: string,
+    saveAs: boolean,
+    replaceToken?: number,
+  ): Promise<boolean | Extract<SaveAsOutcome, { kind: 'replace' }>> {
+    const tab = current.current.tabs.find((item) => item.tabId === tabId);
+    if (!tab) return false;
+    if (
+      !tab.fileId &&
+      current.current.tabs.filter((item) => item.fileId).length >= MAX_WORKSPACE_TABS
+    ) {
+      setNotice('已达到文件标签上限。请先关闭一个文件标签，再另存恢复草稿。');
+      return false;
+    }
+    const result = await run(async () => {
+      const revision = tab.revision;
+      if (saveAs || !tab.fileId || !tab.version) {
+        const name = tab.title.replace(/[/\\]/g, '').replace(/（恢复草稿）$/, '');
+        if (replaceToken !== undefined) {
+          const receipt = await files.replaceFile({
+            token: replaceToken,
+            markdown,
+            editRevision: revision,
+          });
+          updateSaved(tabId, markdown, receipt.editRevision, receipt.file.version, receipt.file);
+          return true;
+        }
+        const outcome = await files.saveAs({
+          suggestedName: /\.(md|markdown|mdown|mkd|txt)$/i.test(name)
+            ? name
+            : `${name || '无标题'}.md`,
+          openFileIds: current.current.tabs.flatMap((item) => (item.fileId ? [item.fileId] : [])),
+          markdown,
+          editRevision: revision,
+        });
+        if (!outcome) return false;
+        if (outcome.kind === 'replace') return outcome;
+        const { receipt } = outcome;
+        updateSaved(tabId, markdown, receipt.editRevision, receipt.file.version, receipt.file);
+        return true;
+      }
+      const fileId = tab.fileId;
+      const expectedVersion = tab.version;
+      try {
+        const receipt = await files.saveFile({
+          fileId,
+          expectedVersion,
+          markdown,
+          editRevision: revision,
+        });
+        updateSaved(tabId, markdown, receipt.editRevision, receipt.version);
+      } catch (error) {
+        if (toDesktopError(error).code !== 'writeUncertain') throw error;
+        const written = await files.readFile(fileId).catch(() => {
+          throw error;
+        });
+        if (written.markdown !== markdown) throw error;
+        const bookmark = bookmarks.current.get(tabId);
+        if (bookmark?.draft) {
+          bookmarks.current.set(tabId, {
+            ...bookmark,
+            draft: { ...bookmark.draft, baseVersion: written.version },
+          });
+        }
+        updateTab(tabId, (current) => ({ ...current, version: written.version }));
+        setNotice('磁盘上的内容与本次保存一致。请再次保存以确认同步，当前草稿仍保留。');
+        return false;
+      }
+      return true;
+    });
+    return result ?? false;
+  }
+
+  function updateSaved(
+    tabId: string,
+    markdown: string,
+    savedRevision: number,
+    version: string,
+    file?: FileSnapshot,
+  ) {
+    const bookmark = bookmarks.current.get(tabId);
+    if (bookmark) {
+      bookmarks.current.set(tabId, {
+        position: bookmark.position,
+        draft:
+          bookmark.draft && bookmark.draft.editRevision > savedRevision
+            ? { ...bookmark.draft, baseVersion: version }
+            : null,
+      });
+    }
+    updateTab(tabId, (tab) => ({
+      ...tab,
+      fileId: file?.fileId ?? tab.fileId,
+      displayPath: file?.displayPath ?? tab.displayPath,
+      title: file ? documentName(file.displayPath) : tab.title,
+      savedMarkdown: markdown,
+      savedRevision,
+      version,
+      issue: null,
+      restored: false,
+    }));
+  }
+
+  function reload(tabId: string, file: FileSnapshot) {
+    bookmarks.current.delete(tabId);
+    updateTab(tabId, (tab) => ({
+      ...fromFile(file, tabId),
+      editorVersion: tab.editorVersion + 1,
+      visited: true,
+    }));
+  }
+
+  function remember(
+    tabId: string,
+    position: SourcePosition,
+    content: WorkspaceDraftContent | null,
+  ) {
+    const tab = current.current.tabs.find((item) => item.tabId === tabId);
+    if (!tab) return;
+    const previous = bookmarks.current.get(tabId);
+    const previousDraft = previous?.draft;
+    const unchangedDraft =
+      previousDraft?.editRevision === tab.revision &&
+      previousDraft.baseVersion === tab.version &&
+      previousDraft.markdown === content?.markdown &&
+      previousDraft.visualRecovery === content?.visualRecovery;
+    const draft = !isDirty(tab)
+      ? null
+      : content === null || unchangedDraft
+        ? (previousDraft ?? null)
+        : { editRevision: tab.revision, baseVersion: tab.version, ...content };
+    bookmarks.current.set(tabId, { position, draft });
+  }
+
+  function checkpointTabs() {
+    return current.current.tabs.map((tab) => ({
+      tabId: tab.tabId,
+      fileId: tab.fileId,
+      title: tab.title,
+      mode: tab.mode,
+      position: bookmarks.current.get(tab.tabId)?.position ?? tab.initialPosition,
+      draft: bookmarks.current.get(tab.tabId)?.draft ?? null,
+    }));
+  }
+
+  const document = state.tabs.find((tab) => tab.tabId === state.activeTabId) ?? null;
   return {
+    state,
     document,
-    checkpoint,
-    recovered,
-    revision,
-    busy,
+    restore,
+    activate,
+    remove,
     notice,
     setNotice,
+    busy,
+    run,
+    addFiles,
     markEdited,
-    dirty: document !== null && revision !== document.savedRevision,
-    open,
+    setMode,
     save,
+    reload,
+    remember,
+    checkpointTabs,
+    getState: () => current.current,
+    hasDrafts: () =>
+      current.current.tabs.every(
+        (tab) =>
+          !isDirty(tab) || bookmarks.current.get(tab.tabId)?.draft?.editRevision === tab.revision,
+      ),
+    getPosition: (tabId: string) => bookmarks.current.get(tabId)?.position,
+    dirty: document !== null && isDirty(document),
   };
 }

@@ -1,3 +1,5 @@
+mod lifecycle;
+
 use std::{
     sync::{
         atomic::{AtomicBool, Ordering},
@@ -9,21 +11,25 @@ use std::{
 
 use tauri::Manager;
 
-use crate::{commands, documents::Documents, preferences::PreferencesStore};
+use crate::{
+    commands, documents::Documents, folders::Folders, preferences::PreferencesStore,
+    workspace::Workspace,
+};
 
 const WORKSPACE_STARTUP_TIMEOUT: Duration = Duration::from_secs(4);
 
 pub(crate) fn run() -> tauri::Result<()> {
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             let config = app.path().app_config_dir()?;
             app.manage(Arc::new(PreferencesStore::new(
                 config.join("preferences.json"),
             )));
-            app.manage(Arc::new(Documents::new(
-                config.join("prototype-draft.json"),
-            )));
+            app.manage(Arc::new(Documents::default()));
+            app.manage(Arc::new(Folders::default()));
+            app.manage(Arc::new(Workspace::new(config)?));
+            lifecycle::setup(app.handle());
 
             let shown = Arc::new(AtomicBool::new(false));
             app.manage(Arc::clone(&shown));
@@ -39,14 +45,26 @@ pub(crate) fn run() -> tauri::Result<()> {
             }
             Ok(())
         })
+        .on_window_event(lifecycle::window_event)
         .invoke_handler(tauri::generate_handler![
             commands::get_theme,
             commands::set_theme,
             commands::show_workspace,
-            commands::documents::pick_document,
+            commands::documents::choose_files,
+            commands::documents::choose_folder,
+            commands::documents::list_folder,
+            commands::documents::open_folder_file,
+            commands::documents::take_open_requests,
+            commands::documents::read_file,
             commands::documents::save_file,
-            commands::documents::recover_draft,
-            commands::documents::checkpoint_draft,
+            commands::documents::save_as,
+            commands::documents::replace_file,
+            commands::documents::restore_workspace,
+            commands::documents::checkpoint_workspace,
+            lifecycle::arm_close,
+            lifecycle::finish_close,
         ])
-        .run(tauri::generate_context!())
+        .build(tauri::generate_context!())?;
+    app.run(lifecycle::run_event);
+    Ok(())
 }

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type KeyboardEvent, type RefObject } from 'react';
+import { useLayoutEffect, useRef, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 
 import { Button } from '../../../ui/primitives';
 import type { Sidebar } from './sidebar-layout';
@@ -10,12 +10,13 @@ export const SIDEBAR_LABELS: Record<Sidebar, string> = {
 
 interface SidebarPanelProps {
   sidebar: Sidebar;
+  children?: ReactNode;
   overlay: boolean;
   close: () => void;
   trigger: RefObject<HTMLButtonElement | null>;
 }
 
-export function SidebarPanel({ sidebar, overlay, close, trigger }: SidebarPanelProps) {
+export function SidebarPanel({ sidebar, overlay, close, trigger, children }: SidebarPanelProps) {
   const panel = useRef<HTMLElement>(null);
   const closer = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
@@ -61,7 +62,7 @@ export function SidebarPanel({ sidebar, overlay, close, trigger }: SidebarPanelP
           收起
         </Button>
       </div>
-      <p>{sidebar === 'file-tree' ? '未打开文件夹' : '打开文档后显示标题索引'}</p>
+      {children ?? <p>打开文档后显示标题索引</p>}
     </aside>
   );
 }

@@ -1,3 +1,5 @@
+import type { VisualRecovery } from '../../../platform/contract';
+
 import type { EditorInstance, EditorMode, EditorSnapshot, OnEdit } from './contracts';
 import { shouldOpenAsSource } from './markdown-text';
 
@@ -6,27 +8,57 @@ interface SurfaceElements {
   visual: HTMLElement;
 }
 
-export function createEditorSession(elements: SurfaceElements, markdown: string, onEdit: OnEdit) {
-  const initial: EditorSnapshot = { markdown, offset: 0, safeToSave: true };
+export function createEditorSession(
+  elements: SurfaceElements,
+  markdown: string,
+  offset: number,
+  preferredMode: EditorMode | null,
+  onEdit: OnEdit,
+  recovery?: VisualRecovery,
+) {
+  const initial: EditorSnapshot = {
+    markdown,
+    offset,
+    safeToSave: true,
+    ...(recovery && { visualRecovery: { originalMarkdown: markdown, structure: recovery } }),
+  };
   const instances: Partial<Record<EditorMode, EditorInstance>> = {};
-  let mode: EditorMode = shouldOpenAsSource(markdown) ? 'source' : 'visual';
+  let mode: EditorMode = recovery
+    ? 'visual'
+    : shouldOpenAsSource(markdown)
+      ? 'source'
+      : (preferredMode ?? 'visual');
   let busy = false;
   let composing = false;
   let disposed = false;
+  let active = false;
   let editRevision = 0;
   let confirmedMarkdown: string | undefined;
+  let cached:
+    | { editor: EditorInstance; revision: number; selection: string; snapshot: EditorSnapshot }
+    | undefined;
 
   for (const element of Object.values(elements)) {
     element.inert = true;
     element.hidden = true;
   }
 
-  function capture(active: EditorInstance) {
-    const snapshot = active.capture();
-    if (snapshot.needsFormatReview && snapshot.markdown === confirmedMarkdown) {
-      return { ...snapshot, needsFormatReview: false };
+  function capture(editor: EditorInstance) {
+    const selection = editor.selectionKey();
+    if (
+      cached?.editor === editor &&
+      cached.revision === editRevision &&
+      cached.selection === selection
+    ) {
+      return cached.snapshot;
     }
-    return snapshot;
+    const snapshot = editor.capture();
+    const checked =
+      snapshot.safeToSave && snapshot.needsFormatReview && snapshot.markdown === confirmedMarkdown
+        ? { ...snapshot, needsFormatReview: false }
+        : snapshot;
+    cached = { editor, revision: editRevision, selection, snapshot: checked };
+    return checked;
   }
 
   async function show(next: EditorMode, snapshot: EditorSnapshot, canActivate = () => true) {
@@ -42,7 +74,7 @@ export function createEditorSession(elements: SurfaceElements, markdown: string,
         if (disposed) return null;
 
         const instance = await mountEditor(next, elements, snapshot, () => {
-          if (disposed || mode !== next) return;
+          if (disposed || !active || mode !== next) return;
           editRevision += 1;
           onEdit();
         });
@@ -61,7 +93,7 @@ export function createEditorSession(elements: SurfaceElements, markdown: string,
       mode = next;
       elements[mode].hidden = false;
       elements[mode].inert = false;
-      instances[mode]?.focus();
+      if (active) instances[mode]?.focus();
       return mode;
     } finally {
       busy = false;
@@ -69,11 +101,16 @@ export function createEditorSession(elements: SurfaceElements, markdown: string,
   }
 
   return {
+    ready: () => instances[mode] !== undefined,
+    focus() {
+      if (active) instances[mode]?.focus();
+    },
     async start() {
       if (mode === 'visual') {
         try {
           return await show('visual', initial);
-        } catch {
+        } catch (error) {
+          if (recovery) throw error;
           // 解析失败时以原始源码打开，编辑器初始化不能破坏文件内容。
         }
       }
@@ -99,11 +136,21 @@ export function createEditorSession(elements: SurfaceElements, markdown: string,
     },
     capture() {
       const active = instances[mode];
-      return busy || composing || !active || active.isComposing() ? null : capture(active);
+      if (busy || composing || !active || active.isComposing()) return null;
+      try {
+        return capture(active);
+      } catch {
+        return null;
+      }
     },
     confirmSavedMarkdown(markdown: string) {
       confirmedMarkdown = markdown;
+      cached = undefined;
       instances[mode]?.confirmSavedMarkdown?.(markdown);
+    },
+    setActive(isActive: boolean) {
+      active = isActive;
+      if (isActive) instances[mode]?.focus();
     },
     beginComposition() {
       composing = true;

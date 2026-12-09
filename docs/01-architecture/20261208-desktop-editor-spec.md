@@ -2,7 +2,7 @@
 
 | 状态 | 对应源码范围 | 创建日期 | 最后更新 |
 | --- | --- | --- | --- |
-| 草案，M0 启动与外观已实现 | `src/`、`src-tauri/`，后续验收放入 `tests/` | 2026-12-08 | 2026-12-08 |
+| 草案，M2 工作区功能已实现 | `src/`、`src-tauri/`，后续验收放入 `tests/` | 2026-12-08 | 2026-12-09 |
 
 <a id="scope"></a>
 ## 一. 背景与目标
@@ -27,9 +27,9 @@
 
 ### 3.1 打开和标签切换
 
-系统文件对话框支持多选 UTF-8 Markdown，显式打开同时支持 `.txt`。系统关联主入口为 Markdown 后缀。macOS 的文件打开事件和 Windows 启动参数都由 Rust 接收。先注册 `openRequestsAvailable`，完成恢复后排空打开队列。后续事件再次排空，事件本身无需携带文件路径。Windows 重复启动将参数传给已有实例。批量失败按文件展示，已打开成功的标签继续可用。[Tauri 单实例插件](https://v2.tauri.app/plugin/single-instance/)
+系统文件对话框支持多选 UTF-8 Markdown，显式打开同时支持 `.txt`。系统关联主入口为 Markdown 后缀。macOS 的文件打开事件和 Windows 启动参数都由 Rust 接收。Rust 在窗口初始化时记录待处理路径。前端完成恢复后监听 `open-requests-available` 并拉取已有路径。后续事件再次排空，事件本身无需携带文件路径。Windows 重复启动将参数传给已有实例。批量失败按文件展示，已打开成功的标签继续可用。[Tauri 单实例插件](https://v2.tauri.app/plugin/single-instance/)
 
-Rust 为每个授权文件发放进程内有效的 `FileId`。同一已打开文件经规范路径或可靠的系统身份判为重复时，切到原标签，保留其中的未保存修改。相同文件名的标签通过路径提示区分。切走时保存选区、滚动位置与编辑器状态。启动时先挂载活动标签，其他标签在首次激活时才初始化编辑视图。打开新文档、保存、另存为、关闭和源码各有菜单与平台快捷键。macOS 中常用快捷键使用 Command，Windows 使用 Ctrl。
+Rust 为每个授权文件发放进程内有效的 `FileId`。同一已打开文件经规范路径或可靠的系统身份判为重复时，切到原标签，保留其中的未保存修改。相同文件名的标签通过路径提示区分。切换标签时保留内存中的选区与编辑器状态。检查点保存源码偏移和滚动位置。启动时先挂载活动标签，其他标签在首次激活时才初始化编辑视图。打开新文档、保存、另存为、关闭和源码各有菜单与平台快捷键。macOS 中常用快捷键使用 Command，Windows 使用 Ctrl。
 
 <a id="editing"></a>
 ### 3.2 可视编辑、源码和位置映射
@@ -50,7 +50,7 @@ UTF-8 BOM、YAML front matter 和换行信息纳入原文。可视编辑时将 Y
 1. 文档保存流程在保存时向编辑器获取当前标签的不可变快照，并从文档会话获取它所依据的 `FileVersion`。正文无修改时复用原始字节。可视模式用 Milkdown 的原文保留能力生成候选文本，再检查重新解析后的文档语义、受保护原文片段和未影响块。来源映射不足时将该结果视为待确认。
 2. 有语义差异、未知语法遗失或受保护片段变化时，暂停保存，保留可编辑草稿并提供重新打开原文源码的入口。仅有由序列化带来的范围外格式改写时，显示候选差异。用户可以回到编辑、保存副本，或确认这一次候选快照。确认随快照失效。用户在源码中亲自修改的文本按实际编辑结果原样保存。
 3. Rust 在文件锁内准备同目录临时文件，写入并同步文件内容。替换前重新核对授权目标及 `FileVersion`，在支持的文件系统上用平台原子替换能力提交，适用时同步目录元数据。对新文件使用不会覆盖已存在文件的创建或提交方式。比较窗口外仍可能存在未协调的外部写入，外部检测与原子替换的覆盖范围由平台验收记录。无法满足写入语义时保留草稿，允许另存到可用位置。[Rust 临时文件持久化](https://docs.rs/tempfile/latest/tempfile/struct.NamedTempFile.html#method.persist)
-4. 发现文件已改、消失、被锁或无写权限时返回相应错误，保留编辑状态及旧基线。外部改动走比较、重新打开磁盘版本或另存为。另存为由系统对话框授权目标，确认替换后也要重新核对版本。目标已在其他标签编辑时，提示选择其他目标或先处理该标签。对可能已替换但确认失败的情况返回 `writeUncertain`，先重新读取确认再允许重试。
+4. 发现文件已改、消失、被锁或无写权限时返回相应错误，保留编辑状态及旧基线。外部改动走比较、重新打开磁盘版本或另存为。另存为由系统对话框授权目标，确认替换后也要重新核对版本。目标已在其他标签编辑时，提示选择其他目标或先处理该标签。对可能已替换但确认失败的情况返回 `writeUncertain`。普通保存会先读取磁盘，内容一致时允许按新版本重试同步，期间保留未保存草稿。macOS 替换会复制 ACL 和文件扩展属性。卷不支持复制元数据时仍可保存，权限拒绝时保留原文件并允许另存。文件所有者及创建时间的保留不作保证。
 5. 成功后以返回的版本和被保存的快照更新基线。保存期间新增的编辑继续显示未保存，再次保存时使用最新确认的磁盘版本。关闭有修改的标签提供「保存」「放弃」「取消」。保存失败或取消选择时继续保留标签。放弃后等会话清单提交成功再回收对应草稿。
 
 <a id="workspace-recovery"></a>
@@ -58,14 +58,14 @@ UTF-8 BOM、YAML front matter 和换行信息纳入原文。可视编辑时将 Y
 
 工作区在编辑提交、标签切换和退出时生成会话快照。输入停止约 600 ms 后写草稿，连续输入以约 2 秒为一次合并写入上限，这两个值为初始工程默认。系统只把已成功提交的会话快照视为可恢复。正常退出先提交最新快照，若失败则允许在当前窗口处理错误、重试或由用户确认退出。强制退出时恢复到最近一次已提交的位置或编辑内容。
 
-Rust 保存版本化的本地会话。每份脏草稿独立写为按标签和不可复用的草稿版本寻址的文件，写完后再原子更新整份会话清单。失败时保留上次已提交清单，清理仅触及无引用且确认属于当前配置的草稿。工作区按快照序号串行提交，迟到的旧快照不能复活已关闭的标签。游标采用源码的 UTF-16 偏移和附近块内可见位置，磁盘有外部改动时允许回退到相邻位置。
+Rust 保存版本化的本地会话。先将草稿写入按内容校验和寻址的独立文件，再原子替换整份会话清单。可以安全往返且能重开为可视编辑的快照保存 Markdown。语义无法往返、格式需要核对或生成标记会导致重开为源码时，保存原始 Markdown、版本化编辑器文档和选区。失败时保留上次已提交清单，清理仅触及无引用且确认属于当前配置的草稿。工作区按快照序号串行提交，迟到的旧快照不能复活已关闭的标签。M2 重启书签采用源码的 UTF-16 偏移和视口滚动像素。通过可视结构恢复的草稿额外恢复编辑器选区。块级滚动定位留在后续编辑体验验收范围。
 
 | 重开时的状态 | 恢复结果 |
 | --- | --- |
 | 文件可读，且草稿依据的磁盘版本一致 | 恢复到原标签，显示未保存标记。 |
 | 文件可读但版本已改变 | 打开当前磁盘版本，并在独立标签保留恢复的草稿。草稿与原路径不直接绑定写回。 |
 | 文件路径失效、权限丢失或分区暂不可用 | 显示可定位的文件问题。若存在草稿，仍可打开或另存。 |
-| 可视编辑临时无法得到安全 Markdown | 草稿保存编辑器结构、所依据的原文及结构版本。恢复时校验结构，允许导出记录或取回原文。 |
+| 可视编辑临时无法得到安全 Markdown | 草稿保存编辑器结构、选区及所依据的原文。重开时校验编辑器结构版本并重建视图，随后继续对保存文本做原文检查。结构不可读时仍可查看和复制原文与恢复记录。 |
 | 会话或草稿版本未知或受损 | 保留原数据用于恢复，提示使用相容版本或另存恢复数据。有效文档仍可打开。 |
 
 开发和验收使用独立于 0.1.6 的应用配置与测试语料。用户的普通 Markdown 文件可以在新版直接打开。旧版会话、草稿和钥匙串配置的导入为独立决策，旧配置留给原型作为恢复入口。首个正式发行前确定应用标识与配置迁移方式。
@@ -86,7 +86,7 @@ Rust 只遍历通过系统选择器或已保存会话授权的根目录。枚举
 
 可视模式从已提交的编辑器文档提取标题，源码模式按 Markdown 解析结果提取，代码围栏中的标题标记不会进入大纲。编辑标题和切换标签时更新大纲，异步结果按活动标签、模式与修订号核对。空文档或无标题时显示空状态。标题身份可映射时保留当前标签里的分组折叠状态。
 
-两个侧栏各有独立开关，操作入口可通过键盘到达。窄窗口优先保留正文宽度，侧栏按需临时覆盖显示，窗口恢复足够宽度后回到用户选择。会话快照保存根目录、已展开的目录路径和两个面板的展开偏好。恢复时按需读取可见分支。根目录不存在或权限失效时保留目录提示并允许重新选择，打开的标签按自身状态恢复。
+两个侧栏各有独立开关，操作入口可通过键盘到达。窄窗口优先保留正文宽度，侧栏按需临时覆盖显示。覆盖文件树中成功打开文档后收起侧栏，并将焦点交给编辑器。窗口恢复足够宽度后回到用户选择。会话快照保存根目录、已展开的目录路径和两个面板的展开偏好。恢复时按需读取可见分支。根目录不存在或权限失效时保留目录提示并允许重新选择，打开的标签按自身状态恢复。
 
 <a id="translation"></a>
 ## 四. 逐段双语与凭据
@@ -123,7 +123,7 @@ interface FileSnapshot {
 
 interface OpenBatch {
   files: FileSnapshot[]; // 用户选择顺序，可包含已打开文件的同一 FileId。
-  issues: Array<{ displayPath: string; error: DesktopError }>;
+  failures: Array<{ displayPath: string; error: DesktopError }>;
 }
 
 type FolderId = string; // Rust 颁发的本次进程目录授权标识。
@@ -131,19 +131,21 @@ type FolderPath = string[]; // 单级名称组成的相对路径，空数组表�
 
 interface FolderRoot {
   folderId: FolderId;
+  name: string;
   displayPath: string;
 }
 
 interface FolderEntry {
   path: FolderPath;
   name: string;
-  kind: "directory" | "file";
+  displayPath: string;
+  directory: boolean;
 }
 
 interface SidebarState {
   /** 记录用户选择，与窄窗口临时覆盖显示分开。 */
-  fileTreeOpen: boolean;
-  outlineOpen: boolean;
+  fileTree: boolean;
+  outline: boolean;
 }
 
 interface FolderTreeState {
@@ -153,68 +155,69 @@ interface FolderTreeState {
 }
 
 interface SourceBookmark {
-  /** 基于当前快照 LF 显示文本的 UTF-16 选区，可为空。 */
-  selection: { anchor: number; head: number } | null;
-  /** 视口顶部对应的源码 UTF-16 偏移，可为空。 */
-  visibleOffset: number | null;
+  /** 当前快照的源码 UTF-16 光标偏移与编辑区滚动像素。 */
+  offset: number;
+  scrollTop: number;
 }
 
-type DraftBody =
-  | { kind: "markdown"; markdown: string }
-  | {
-      kind: "visualRecovery";
-      /** 可视结构版本与 JSON，恢复时由编辑器适配器验证。 */
-      editorSchemaVersion: 1;
-      document: object;
-      /** 进入本次可视编辑时的原文，用于比对与人工恢复。 */
-      originalMarkdown: string;
-    };
+interface VisualRecovery {
+  editorSchemaVersion: number;
+  documentJson: string;
+  anchor: number;
+  head: number;
+}
 
 interface Draft {
   editRevision: EditRevision;
-  /** 未命名草稿为空。已有文件时为草稿所基于的磁盘版本。 */
+  /** 独立草稿为空。已有文件时记录草稿基于的磁盘版本。 */
   baseVersion: FileVersion | null;
-  body: DraftBody;
+  /** 有可视结构时保留进入可视编辑时的原文。 */
+  markdown: string;
+  visualRecovery?: VisualRecovery;
 }
 
 interface CheckpointTab {
   tabId: TabId;
   fileId: FileId | null;
   title: string;
-  preferredMode: Mode;
+  mode: Mode | null;
   position: SourceBookmark;
   draft: Draft | null;
+  retainDraft?: boolean;
 }
 
 interface WorkspaceCheckpoint {
-  /** 当前进程内递增，仅最新成功提交的状态用于恢复。 */
+  /** 每次恢复生成新代次，同一代次只接受递增序号。 */
+  generation: number;
   sequence: number;
   activeTabId: TabId | null;
-  tabs: CheckpointTab[]; // 用户标签顺序，标识唯一。
+  tabs: CheckpointTab[];
   folderTree: FolderTreeState | null;
   sidebars: SidebarState;
 }
 
-type RestoredTab =
-  | { kind: "opened"; tabId: TabId; file: FileSnapshot; mode: Mode; position: SourceBookmark }
-  | {
-      kind: "draft";
-      tabId: TabId; title: string; file: FileSnapshot | null;
-      draft: Draft; mode: Mode; position: SourceBookmark;
-    }
-  | { kind: "unavailable"; tabId: TabId; fileId: FileId; displayPath: string; error: DesktopError };
+interface RestoredTab extends CheckpointTab {
+  file: FileSnapshot | null;
+  issue: DesktopError["code"] | null;
+}
 
 interface WorkspaceRestoration {
+  generation: number;
   tabs: RestoredTab[];
   activeTabId: TabId | null;
-  issues: DesktopError[];
+  issues: DesktopError["code"][];
   folderTree: {
     root: FolderRoot;
     expandedDirectories: FolderPath[];
-    issue: DesktopError | null; // 根目录暂不可用时填写。
+    issue: DesktopError["code"] | null;
   } | null;
   sidebars: SidebarState;
 }
+
+type SaveAsReceipt = { file: FileSnapshot; editRevision: EditRevision };
+type SaveAsOutcome =
+  | { kind: "saved"; receipt: SaveAsReceipt }
+  | { kind: "replace"; token: number; target: FileSnapshot };
 
 interface TranslationConfig {
   baseUrl: string;
@@ -281,12 +284,18 @@ interface DesktopApi extends AppearancePreferences {
     markdown: string; editRevision: EditRevision;
   }): Promise<{ version: FileVersion; editRevision: EditRevision }>;
   saveAs(input: {
-    originalFileId: FileId | null; suggestedName: string;
+    openFileIds: FileId[]; suggestedName: string;
     markdown: string; editRevision: EditRevision;
-  }): Promise<{ file: FileSnapshot; editRevision: EditRevision } | null>;
+  }): Promise<SaveAsOutcome | null>;
+  replaceFile(input: {
+    token: number; markdown: string; editRevision: EditRevision;
+  }): Promise<SaveAsReceipt>;
   /** 返回仅能展示已核对安全范围内的资源 URL。 */
   resolveLocalImage(input: { fileId: FileId; relativeRef: string }): Promise<string>;
-  checkpointWorkspace(input: WorkspaceCheckpoint): Promise<{ sequence: number }>;
+  checkpointWorkspace(input: WorkspaceCheckpoint): Promise<{
+    sequence: number;
+    draftFailures: { tabId: TabId; code: DesktopError["code"] }[];
+  }>;
   getTranslationSettings(): Promise<TranslationSettings>;
   saveTranslationSettings(input: TranslationSettingsInput): Promise<TranslationSettings>;
   testTranslationSettings(input: TranslationSettingsInput): Promise<{ sample: string }>;
@@ -297,18 +306,21 @@ interface DesktopApi extends AppearancePreferences {
 
 ### 5.1 方法行为和错误
 
+M2 文件与会话 IPC 的机器定义在 [TypeScript 契约](../../src/platform/contract/index.ts)、[Rust 传输类型](../../src-tauri/src/contracts/workspace.rs)及[共享响应样例](../../tests/fixtures/workspace-ipc.json)。后续功能按本节的产品语义增量接入。
+
 - M0 实现 `DesktopHost`，应用层通过 `appearance` 使用两项外观方法。外观缺省为跟随系统。读取失败区分文件损坏 `preferencesDamaged`、版本不兼容 `recoveryIncompatible` 和存储不可用 `storageUnavailable`。用户选择新主题后，宿主先备份损坏的原始字节，再写入新配置。版本不兼容时保留原文件。宿主调用或回执不可用时返回 `hostUnavailable`。`showWorkspace` 仅由启动流程调用，异常时另有[宿主显示兜底](../02-design/20261208-design-system/README.md#theme-runtime)。
 
-- 打开对话框取消返回空批次，另存为取消返回 `null`。系统文件事件经 Rust 验证存在性和打开范围，`takeOpenRequests` 每次原子取走当时的积压；拉取期间的新事件触发下一次读取。窗口上的 `openRequestsAvailable` 事件由 Rust 发出，载荷为空。
+- 打开对话框取消返回空批次，另存为取消返回 `null`。系统文件事件经 Rust 验证存在性和打开范围，`takeOpenRequests` 每次原子取走当时的积压；拉取期间的新事件触发下一次读取。窗口上的 `open-requests-available` 事件由 Rust 发出，载荷为空。
 - `listFolder` 返回指定目录的直接子项，根路径可为空数组。`openFolderFile` 要求具体文件路径，执行与手动打开相同的编码检查、去重与授权。Rust 按平台校验路径各段，校验失败返回 `invalidInput`，越过授权边界返回 `notAuthorized`，已移走的路径返回 `notFound`。目录失效时保留现有标签和草稿。
 - 已保存文件的单次写入成功回执携带新版本。调用方校验 `editRevision` 并按快照更新基线。文件冲突、被占用、授权不足、保存目标重复打开和无法确认结果分别映射到明确错误。`readFile` 可读回当前磁盘版本供比较，工作区仅在用户确认重新载入后改编辑器基线。错误保留对应标签和草稿，恢复动作按[原文检查、保存和冲突](#file-save)执行。
-- 草稿与清单仅使用宿主批准的文件记录。Rust 将 `fileId` 兑换为保存在本地清单里的路径，恢复时重新发放 `FileId`。暂不可用文件的 `FileId` 可以随清单再次保存，`readFile` 重试时仍核对实际路径和权限。独立草稿在磁盘版本冲突后以新标签标识返回，关联文件为空。清单为未知版本时报告 `recoveryIncompatible`。失败保留上次清单。
+- 另存为新路径直接返回保存回执。已有目标返回其磁盘快照及一次性替换标识。窗口确认后用 `replaceFile` 提交，Rust 在文件写锁内复核目标版本。目标已在标签中打开时返回 `targetAlreadyOpen`。
+- 草稿与清单仅使用宿主批准的文件记录。Rust 将 `fileId` 兑换为保存在本地清单里的路径，恢复时重新发放 `FileId`。暂不可用文件的 `FileId` 可以随清单再次保存，`readFile` 重试时仍核对实际路径和权限。独立草稿在磁盘版本冲突后以新标签标识返回，关联文件为空。清单为未知版本时报告 `recoveryIncompatible`。重复检查点可引用宿主已确认的同一标签草稿。单份草稿失败时保留同路径的上一版草稿，提交其他标签并在回执中列出失败项。整份清单写入失败时保留上次清单。
 - 本地图片通过文件授权和相对路径定位，检查实际目标范围与文件类型。仅能直接读取文档所在目录树的可访问图像。超出范围时显示占位和路径信息，用户可在源码中修正引用。Markdown 或 HTML 内容不能直接指定任意文件读取命令。
 - 设置测试只验证传入配置，返回固定样例的译文。主题与翻译配置分别提交，宿主串行修改最新偏好记录。变更配置时旧请求收到 `settingsChanged` 或被前端丢弃。取消按请求标识做尽力而为的网络中止，请求已结束或不存在时也可安全重复调用。除批量打开和恢复中的逐项错误，失败均以结构化 `DesktopError` 返回。界面按错误码本地化，日志仅记录诊断所需的错误类和耗时。
 
 ### 5.2 磁盘格式
 
-正式版在独立应用数据目录内维护三类版本化记录。会话清单 `workspace.json` 保存 `schemaVersion: 1`、已提交序号、活动标签和按顺序排列的记录。条目沿用 `CheckpointTab` 的显示字段，将 `fileId` 写成经宿主授权的绝对路径或空值，草稿写成对应草稿文件引用或空值。文件树保存经宿主授权的根路径、相对展开路径和 `SidebarState`，恢复时重新发放 `FolderId`。缺省的文件树为空，两侧面板收起。草稿文件保存 `schemaVersion: 1`、`tabId` 与 `Draft`。偏好 `preferences.json` 保存 `schemaVersion: 1`、主题和当前 `TranslationConfig`、设置版本及可空的凭据引用。总览返回的凭据状态由宿主生成。译文和密钥不写入这些 JSON 文件。
+正式版在独立应用数据目录内维护三类版本化记录。会话清单 `workspace.json` 保存 `schemaVersion: 1`、已提交序号、活动标签和按顺序排列的记录。条目沿用 `CheckpointTab` 的显示字段，将 `fileId` 写成经宿主授权的绝对路径或空值，草稿写成对应草稿文件引用或空值。文件树保存经宿主授权的根路径、相对展开路径和 `SidebarState`，恢复时重新发放 `FolderId`。缺省的文件树为空，两侧面板收起。草稿文件保存 `schemaVersion: 1` 与 `Draft`。可视结构字段可选，编辑器结构有独立版本且单份 JSON 上限为 32 MiB。清单持有标签标识和草稿引用，恢复阶段校验草稿文件的内容哈希。M1 的 `prototype-draft.json` 在缺少新版清单时只读导入。偏好 `preferences.json` 保存 `schemaVersion: 1`、主题和当前 `TranslationConfig`、设置版本及可空的凭据引用。总览返回的凭据状态由宿主生成。译文和密钥不写入这些 JSON 文件。
 
 <a id="delivery"></a>
 ## 六. 实施顺序与验收
@@ -338,6 +350,7 @@ interface DesktopApi extends AppearancePreferences {
 
 | 日期 | 变更摘要 | 关联模块 / 说明 |
 | --- | --- | --- |
+| 2026-12-09 | 同步 M2 文件授权、替换确认、可视草稿结构恢复和窄窗口焦点 | [文件保存](#file-save) · [桌面契约](#desktop-contract) |
 | 2026-12-08 | 收录首版设计稿入口，明确界面实现参考及核对范围 | [首版设计导出](../../design/README.md) |
 | 2026-12-08 | 将源码目录和模块所有权归入独立架构主题 | [目录分层与模块架构](20261208-module-architecture.md) |
 | 2026-12-08 | 将打开文件夹、左侧文件树和右侧文档大纲纳入首版 | [文件树](#folder-tree)、[文档大纲](#outline)与[会话契约](#desktop-contract) |
