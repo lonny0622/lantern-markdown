@@ -2,7 +2,7 @@
 
 | 状态 | 对应源码范围 | 创建日期 | 最后更新 |
 | --- | --- | --- | --- |
-| 草案，M3 编辑模块已落地 | `src/`、`src-tauri/`，后续验收放入 `tests/` | 2026-12-08 | 2026-12-09 |
+| 草案，已同步至 M4 | `src/`、`src-tauri/`，后续验收放入 `tests/` | 2026-12-08 | 2026-12-09 |
 
 <a id="purpose"></a>
 ## 一. 目标与方案
@@ -101,13 +101,13 @@ src-tauri/
     │   ├── legacy.rs
     │   └── storage.rs
     ├── preferences/
-    ├── translation/
-    │   ├── requests/
-    │   ├── provider/
-    │   └── configuration/
-    └── platform/
-        ├── filesystem/
-        └── credentials/
+    │   └── translation.rs
+    └── translation/
+        ├── credentials.rs
+        ├── endpoint.rs
+        ├── provider.rs
+        ├── requests.rs
+        └── settings.rs
 ```
 
 `main.rs` 进入应用启动，`lib.rs` 声明模块和公开启动入口。由 `host` 装配服务、注册插件和命令并处理窗口及系统文件打开事件。命令层按文件、会话、偏好、翻译场景组织，负责参数转换、调用服务和映射可序列化错误。传输类型与事件字段放在 `contracts`，供命令层序列化。偏好等同步磁盘操作由命令入口派到阻塞工作线程。
@@ -118,12 +118,11 @@ src-tauri/
 | `folders` | 授权当前工作区根目录，验证相对路径并按需列出直接子项。 |
 | `workspace` | 持有版本化会话、草稿清单和提交队列。恢复时通过 `documents` 和 `folders` 重建授权。`storage` 持有清单和草稿格式，`legacy` 只读导入 M1 草稿。 |
 | `preferences` | `preferences.json` 的唯一写入方。主题更新、翻译配置提交在同一处串行合入，避免两个服务各自覆盖整个偏好文件。 |
-| `translation` | `requests` 管理请求与取消，`provider` 负责 OpenAI 兼容接口和错误映射，`configuration` 校验生效配置和凭据变更，调用偏好服务提交配置，通过 `platform/credentials` 访问系统凭据。 |
-| `platform` | `filesystem` 提供路径身份查询、同目录临时写入、平台文件替换等原语，`credentials` 提供系统密钥读写。平台原语通过需要它的功能入口约定，特殊系统分支留在相应子目录。 |
+| `translation` | `requests` 管理运行中的请求、取消和设置版本作废，`provider` 调用 OpenAI 兼容接口并映射错误。`endpoint` 负责端点规范化，`settings` 协调配置提交与凭据更换，`credentials` 封装系统钥匙串和端点绑定。 |
 
 ### 3.2 Rust 依赖约束
 
-启动装配和命令可调用业务服务的公开入口。业务服务的固定协作是 `workspace` 调用 `documents` 的文件恢复接口，`translation` 调用 `preferences` 的配置提交接口。各服务可以使用平台能力。命令参数结构、Tauri 窗口句柄和事件发射留在相应适配边界，文档、会话、偏好和翻译服务以普通 Rust 类型运行。
+启动装配和命令可调用业务服务的公开入口。业务服务的固定协作是 `workspace` 调用 `documents` 的文件恢复接口，`translation` 调用 `preferences` 的配置提交接口。系统适配放在拥有该用例的子模块中，例如 `documents/disk` 和 `translation/credentials`。命令参数结构、Tauri 窗口句柄和事件发射留在相应适配边界，文档、会话、偏好和翻译服务以普通 Rust 类型运行。
 
 每个 Rust 目录由 `mod.rs` 声明子模块、显式导出必要入口。跨模块入口按需要使用 `pub(crate)`，内部结构和函数优先使用私有或父模块可见性。操作系统分支在对应适配处通过条件编译或特定实现收敛。单 crate 内仍需复核公开入口的依赖方向，编译器可检查私有实现是否被越级访问。[Rust 可见性规则](https://doc.rust-lang.org/reference/visibility-and-privacy.html)
 
@@ -168,6 +167,7 @@ Rust 首版以编译可见性限制内部访问，以无 Tauri 窗口的服务�
 
 | 日期 | 变更摘要 | 关联模块 / 说明 |
 | --- | --- | --- |
+| 2026-12-09 | 同步 M4 请求取消、端点绑定和系统钥匙串的模块归属 | [Rust 系统边界](#rust) |
 | 2026-12-09 | 同步 M3 大纲、语法着色、异步预览和宿主菜单的归属 | [前端分层](#frontend) · [Rust 系统边界](#rust) |
 | 2026-12-09 | 记录多文档会话、目录授权、检查点和窗口事件的实现边界 | [工作区恢复](20261208-desktop-editor-spec.md#workspace-recovery) |
 | 2026-12-08 | 细化前端与 Rust 目录、状态所有权、模块依赖及拆分规则 | [首版技术规格](20261208-desktop-editor-spec.md#architecture) |

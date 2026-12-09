@@ -1,4 +1,5 @@
 pub(crate) mod documents;
+pub(crate) mod translation;
 
 use std::sync::{
     atomic::{AtomicBool, Ordering},

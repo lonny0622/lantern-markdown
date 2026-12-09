@@ -16,6 +16,12 @@ const ERROR_CODES = [
   'targetAlreadyOpen',
   'writeUncertain',
   'staleCheckpoint',
+  'settingsChanged',
+  'credentialUnavailable',
+  'credentialReentryRequired',
+  'providerRejected',
+  'rateLimited',
+  'cancelled',
 ] as const;
 export type DesktopErrorCode = (typeof ERROR_CODES)[number];
 
@@ -56,6 +62,7 @@ export interface DesktopHost {
   onMenuCommand(listener: (command: WorkspaceCommand) => void): Promise<() => void>;
   appearance: AppearancePreferences;
   documents: DocumentFiles;
+  translation: TranslationGateway | null;
   showWorkspace(): Promise<void>;
 }
 
@@ -203,6 +210,8 @@ const WORKSPACE_COMMANDS = [
   'save-as',
   'close-tab',
   'toggle-mode',
+  'undo',
+  'redo',
 ] as const;
 export type WorkspaceCommand = (typeof WORKSPACE_COMMANDS)[number];
 
@@ -226,3 +235,12 @@ export interface DocumentFiles {
   onCloseRequested(listener: () => void): Promise<() => void>;
   finishClose(): Promise<void>;
 }
+import type { TranslationGateway } from './translation';
+
+export type {
+  TranslationConfig,
+  TranslationGateway,
+  TranslationRequest,
+  TranslationSettings,
+  TranslationSettingsInput,
+} from './translation';

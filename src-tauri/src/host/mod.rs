@@ -14,7 +14,7 @@ use tauri::Manager;
 
 use crate::{
     commands, documents::Documents, folders::Folders, preferences::PreferencesStore,
-    workspace::Workspace,
+    translation::TranslationService, workspace::Workspace,
 };
 
 const WORKSPACE_STARTUP_TIMEOUT: Duration = Duration::from_secs(4);
@@ -26,9 +26,12 @@ pub(crate) fn run() -> tauri::Result<()> {
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             let config = app.path().app_config_dir()?;
-            app.manage(Arc::new(PreferencesStore::new(
-                config.join("preferences.json"),
-            )));
+            let preferences = Arc::new(PreferencesStore::new(config.join("preferences.json")));
+            app.manage(TranslationService::new(
+                Arc::clone(&preferences),
+                &app.config().identifier,
+            ));
+            app.manage(preferences);
             app.manage(Arc::new(Documents::default()));
             app.manage(Arc::new(Folders::default()));
             app.manage(Arc::new(Workspace::new(config)?));
@@ -64,6 +67,11 @@ pub(crate) fn run() -> tauri::Result<()> {
             commands::documents::replace_file,
             commands::documents::restore_workspace,
             commands::documents::checkpoint_workspace,
+            commands::translation::get_translation_settings,
+            commands::translation::save_translation_settings,
+            commands::translation::test_translation_settings,
+            commands::translation::translate,
+            commands::translation::cancel_translation,
             lifecycle::arm_close,
             lifecycle::finish_close,
         ])

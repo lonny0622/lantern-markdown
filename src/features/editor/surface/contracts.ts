@@ -3,6 +3,17 @@ import type { VisualRecovery, WorkspaceDraftContent } from '../../../platform/co
 import type { EditorHeading } from '../outline/entries';
 
 export type EditorMode = 'visual' | 'source';
+export type HistoryAction = 'undo' | 'redo';
+
+/** 位置使用当前可视文档的 ProseMirror 块起点，变更后须重新识别。 */
+export interface TranslationParagraph {
+  position: number;
+  text: string;
+}
+
+export interface ParagraphTranslation extends TranslationParagraph {
+  translation: string;
+}
 
 export interface EditorSnapshot {
   markdown: string;
@@ -27,8 +38,11 @@ export interface EditorInstance {
   isComposing(): boolean;
   beginComposition(): void;
   finishComposition(): void;
+  readTranslationParagraphs?(): TranslationParagraph[];
+  setParagraphTranslations?(translations: readonly ParagraphTranslation[]): void;
   select(offset: number): void;
   focus(): void;
+  runHistory(action: HistoryAction): boolean;
   insertTable?(): boolean;
   destroy(): void | Promise<void>;
 }

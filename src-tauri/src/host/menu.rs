@@ -11,6 +11,10 @@ const ACTIONS: &[(&str, &str, &str)] = &[
     ("toggle-mode", "切换可视编辑与源码", "CmdOrCtrl+Shift+M"),
     ("close-tab", "关闭标签", "CmdOrCtrl+W"),
 ];
+const HISTORY_ACTIONS: &[(&str, &str, &str)] = &[
+    ("undo", "撤销", "CmdOrCtrl+Z"),
+    ("redo", "重做", "CmdOrCtrl+Shift+Z"),
+];
 
 pub(super) fn build(app: &AppHandle<Wry>) -> tauri::Result<Menu<Wry>> {
     let document = Submenu::new(app, "文档", true)?;
@@ -20,20 +24,17 @@ pub(super) fn build(app: &AppHandle<Wry>) -> tauri::Result<Menu<Wry>> {
     #[cfg(not(target_os = "macos"))]
     document.append(&PredefinedMenuItem::quit(app, None)?)?;
 
-    let edit = Submenu::with_items(
-        app,
-        "编辑",
-        true,
-        &[
-            &PredefinedMenuItem::undo(app, None)?,
-            &PredefinedMenuItem::redo(app, None)?,
-            &PredefinedMenuItem::separator(app)?,
-            &PredefinedMenuItem::cut(app, None)?,
-            &PredefinedMenuItem::copy(app, None)?,
-            &PredefinedMenuItem::paste(app, None)?,
-            &PredefinedMenuItem::select_all(app, None)?,
-        ],
-    )?;
+    let edit = Submenu::new(app, "编辑", true)?;
+    for &(id, name, shortcut) in HISTORY_ACTIONS {
+        edit.append(&MenuItem::with_id(app, id, name, true, Some(shortcut))?)?;
+    }
+    edit.append_items(&[
+        &PredefinedMenuItem::separator(app)?,
+        &PredefinedMenuItem::cut(app, None)?,
+        &PredefinedMenuItem::copy(app, None)?,
+        &PredefinedMenuItem::paste(app, None)?,
+        &PredefinedMenuItem::select_all(app, None)?,
+    ])?;
     let window = Submenu::with_id_and_items(
         app,
         tauri::menu::WINDOW_SUBMENU_ID,
@@ -81,7 +82,11 @@ pub(super) fn dispatch(app: &AppHandle<Wry>, event: tauri::menu::MenuEvent) {
         if let Some(window) = app.get_webview_window("main") {
             let _ = window.close();
         }
-    } else if ACTIONS.iter().any(|(action, _, _)| *action == id) {
+    } else if ACTIONS
+        .iter()
+        .chain(HISTORY_ACTIONS)
+        .any(|(action, _, _)| *action == id)
+    {
         let _ = app.emit_to("main", "workspace-menu", id);
     }
 }

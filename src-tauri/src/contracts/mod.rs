@@ -1,3 +1,4 @@
+pub(crate) mod translation;
 pub(crate) mod workspace;
 
 use serde::{Deserialize, Serialize};
@@ -34,6 +35,13 @@ pub(crate) enum ErrorCode {
     TargetAlreadyOpen,
     WriteUncertain,
     StaleCheckpoint,
+    SettingsChanged,
+    CredentialUnavailable,
+    CredentialReentryRequired,
+    ProviderRejected,
+    RateLimited,
+    Timeout,
+    Cancelled,
 }
 
 impl DesktopError {
@@ -41,6 +49,13 @@ impl DesktopError {
         Self {
             code,
             retry_after_ms: None,
+        }
+    }
+
+    pub(crate) fn rate_limited(retry_after_ms: Option<u64>) -> Self {
+        Self {
+            code: ErrorCode::RateLimited,
+            retry_after_ms,
         }
     }
 }

@@ -2,7 +2,7 @@
 
 | 状态 | 对应源码范围 | 创建日期 | 最后更新 |
 | --- | --- | --- | --- |
-| 草案，M3 编辑与预览已实现 | `src/`、`src-tauri/`，后续验收放入 `tests/` | 2026-12-08 | 2026-12-09 |
+| 草案，M4 macOS 已验收 | `src/`、`src-tauri/`，后续验收放入 `tests/` | 2026-12-08 | 2026-12-09 |
 
 <a id="scope"></a>
 ## 一. 背景与目标
@@ -99,7 +99,7 @@ Rust 只遍历通过系统选择器或已保存会话授权的根目录。枚举
 
 并发默认每窗口最多 3 个请求，采用可取消的非流式段落请求。单段上限沿用原型的 12,000 个 Unicode 字符，请求超时初值 20 秒。超限段落单独反馈。界面显示待处理、成功和失败数，支持失败段落重试。网络错误和速率限制不触发无限重试，服务端提供等待时间时据此提示。请求与缓存按文档和设置隔离，已关闭文档的内容不再进入网络队列。
 
-Rust 按配置连接 OpenAI 兼容的 Chat Completions 接口。地址支持 HTTPS，HTTP 仅用于本地回环地址。测试连接发送预置样例，不使用打开的文档；真实文档仅在用户主动开启双语后逐段发送。密钥只经设置操作送到 Rust，使用系统凭据存储，并与规范化后的服务地址关联。常规设置只保存凭据引用。更换地址不把旧密钥发给新地址。替换凭据时先准备新条目再提交新配置，失败继续使用上个已确认配置。清除操作先取消引用，钥匙串条目清理失败时显示待处理状态，允许重试。代理返回值作为纯文本展示。
+Rust 按配置连接 OpenAI 兼容的 Chat Completions 接口。可填写含版本路径的基址，例如 `https://api.openai.com/v1`，也可填写完整端点。地址支持 HTTPS，HTTP 仅用于本地回环。客户端拒绝重定向。测试连接发送固定样例，启用双语并确认目的地后逐段发送当前文档的可翻译文本。密钥只经设置操作送到 Rust。macOS 钥匙串条目同时保存密钥和规范化后的完整端点，发送前再次核对端点。偏好只保存凭据引用。更换地址时解除旧密钥的关联。早期开发包留下的未绑定密钥需要在设置中重新填写并保存。替换凭据时先准备新条目再提交新配置，失败继续使用上个已确认配置。清除操作先取消引用，钥匙串条目清理失败时显示待处理状态，允许重试。代理返回值作为纯文本展示。
 
 <a id="desktop-contract"></a>
 ## 五. 桌面接口与持久化契约
@@ -254,7 +254,7 @@ type DesktopError = {
     | "unsupportedEncoding" | "fileConflict" | "fileInUse"
     | "targetAlreadyOpen" | "storageUnavailable" | "writeUncertain"
     | "preferencesDamaged" | "recoveryIncompatible" | "staleCheckpoint" | "hostUnavailable"
-    | "settingsChanged" | "credentialUnavailable"
+    | "settingsChanged" | "credentialUnavailable" | "credentialReentryRequired"
     | "providerRejected" | "rateLimited" | "timeout" | "cancelled";
   /** 速率受限时可提供建议等待毫秒数，其他情况为空。 */
   retryAfterMs: number | null;
@@ -352,6 +352,7 @@ M2 文件与会话 IPC 的机器定义在 [TypeScript 契约](../../src/platform
 
 | 日期 | 变更摘要 | 关联模块 / 说明 |
 | --- | --- | --- |
+| 2026-12-09 | 同步 M4 接口地址、macOS 凭据和目的地确认行为 | [逐段双语](#translation) |
 | 2026-12-09 | 同步 M3 表格、代码着色、Mermaid 与受限 HTML 预览 | [可视编辑与源码](#editing) |
 | 2026-12-09 | 同步 M2 文件授权、替换确认、可视草稿结构恢复和窄窗口焦点 | [文件保存](#file-save) · [桌面契约](#desktop-contract) |
 | 2026-12-08 | 收录首版设计稿入口，明确界面实现参考及核对范围 | [首版设计导出](../../design/README.md) |

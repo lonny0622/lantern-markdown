@@ -1,0 +1,35 @@
+.translation-settings form,
+.translation-settings fieldset,
+.translation-settings fieldset label {
+  display: grid;
+  gap: var(--ln-space-2);
+  min-inline-size: 0;
+}
+
+.translation-settings fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.translation-settings .translation-settings__checkbox {
+  display: flex;
+  align-items: center;
+}
+
+.translation-settings p {
+  overflow-wrap: anywhere;
+}
+
+.translation-status {
+  display: flex;
+  inline-size: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ln-space-2);
+  margin-block-start: var(--ln-space-3);
+  padding: var(--ln-space-3);
+  border-radius: var(--ln-radius-control);
+  background: var(--ln-color-surface-translation);
+  color: var(--ln-color-text-translation);
+}

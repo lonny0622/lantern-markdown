@@ -18,7 +18,11 @@ import {
   type EditorMode,
   type EditorSurfaceHandle,
 } from '../../features/editor';
-import { useTranslationProbe } from '../../features/translation';
+import {
+  TranslationConsentDialog,
+  TranslationSettingsDialog,
+  TranslationStatus,
+} from '../../features/translation';
 import {
   DocumentTabs,
   FileTree,
@@ -35,11 +39,13 @@ import {
   type DesktopHost,
   type DocumentFiles,
   type FolderEntry,
+  type TranslationGateway,
   type WorkspaceCommand,
 } from '../../platform/contract';
 import { Button, Notice } from '../../ui/primitives';
 import type { Appearance } from '../appearance';
 import { useDocumentActions } from '../commands/use-document-actions';
+import { useTranslationWorkspace } from '../commands/use-translation-workspace';
 import { AppearanceDialog } from './appearance-dialog';
 import { DocumentDecisionDialog } from './document-decision';
 import { DocumentPane } from './document-pane';
@@ -50,11 +56,18 @@ import './workspace.css';
 interface WorkspaceProps {
   appearance: Appearance;
   files: DocumentFiles;
+  translationGateway: TranslationGateway | null;
   onMenuCommand: DesktopHost['onMenuCommand'];
   browserPreview: boolean;
 }
 
-export function Workspace({ appearance, files, onMenuCommand, browserPreview }: WorkspaceProps) {
+export function Workspace({
+  appearance,
+  files,
+  translationGateway,
+  onMenuCommand,
+  browserPreview,
+}: WorkspaceProps) {
   const documents = useDocumentSession(files);
   const { document, state, restore, setMode, setNotice } = documents;
   const editorHosts = useRef(new Map<string, EditorSurfaceHandle>());
@@ -68,6 +81,7 @@ export function Workspace({ appearance, files, onMenuCommand, browserPreview }: 
   const frame = useRef<HTMLDivElement>(null);
   const settings = useRef<HTMLDialogElement>(null);
   const settingsTrigger = useRef<HTMLButtonElement>(null);
+  const translationTrigger = useRef<HTMLButtonElement>(null);
   const fileTreeToggle = useRef<HTMLButtonElement>(null);
   const outlineToggle = useRef<HTMLButtonElement>(null);
   const [expanded, setExpanded] = useSidebarPreferences();
@@ -82,15 +96,21 @@ export function Workspace({ appearance, files, onMenuCommand, browserPreview }: 
     setNotice,
   });
   const theme = useSyncExternalStore(appearance.subscribe, appearance.getSnapshot);
-  const translation = useTranslationProbe(document?.tabId, document?.revision ?? 0);
-  const { setComposing: setTranslationComposing } = translation;
+  const translation = useTranslationWorkspace({
+    document,
+    tabs: state.tabs,
+    gateway: translationGateway,
+    composing,
+    getEditor,
+  });
+  const { deferPresentation } = translation;
   const compositionChanged = useCallback(
     (active: boolean) => {
       appearance.setComposing(active);
-      setTranslationComposing(active);
+      if (active) deferPresentation();
       setComposing(active);
     },
-    [appearance, setTranslationComposing],
+    [appearance, deferPresentation],
   );
 
   const register = useCallback((tabId: string, editor: EditorSurfaceHandle | null) => {
@@ -232,7 +252,14 @@ export function Workspace({ appearance, files, onMenuCommand, browserPreview }: 
   }, [activeId, editorVersion]);
 
   const runCommand = useEffectEvent((command: WorkspaceCommand) => {
-    if (starting || actions.blocked || settings.current?.open) return;
+    if (
+      starting ||
+      actions.blocked ||
+      settings.current?.open ||
+      translation.settingsOpen ||
+      translation.consent
+    )
+      return;
     switch (command) {
       case 'open-file':
         void actions.open();
@@ -250,18 +277,36 @@ export function Workspace({ appearance, files, onMenuCommand, browserPreview }: 
       case 'toggle-mode':
         void actions.switchMode();
         break;
+      case 'undo':
+      case 'redo':
+        if (!window.document.querySelector('dialog:modal')) getEditor()?.runHistory(command);
+        break;
     }
   });
 
   const onShortcut = useEffectEvent((event: KeyboardEvent) => {
-    if (!(event.metaKey || event.ctrlKey) || event.altKey || event.isComposing) return;
+    if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
+    const key = event.key.toLowerCase();
+    if (key === 'z' && window.document.querySelector('dialog:modal')) {
+      // WebKit 的默认撤销可能触及弹窗背后的正文。
+      event.preventDefault();
+      return;
+    }
+    if (event.isComposing) return;
+    if (key === 'z' && event.target instanceof Element && event.target.closest('.editor-surface')) {
+      // 编辑器的键位先运行，窗口只补上未处理的快捷键。
+      if (!event.defaultPrevented) {
+        event.preventDefault();
+        runCommand(event.shiftKey ? 'redo' : 'undo');
+      }
+      return;
+    }
     const shortcuts: Readonly<Record<string, WorkspaceCommand | undefined>> = {
       o: event.shiftKey ? 'open-folder' : 'open-file',
       s: event.shiftKey ? 'save-as' : 'save',
       w: activeId && !event.shiftKey ? 'close-tab' : undefined,
       m: event.shiftKey ? 'toggle-mode' : undefined,
     };
-    const key = event.key.toLowerCase();
     const command = Object.hasOwn(shortcuts, key) ? shortcuts[key] : undefined;
     if (command) {
       event.preventDefault();
@@ -403,6 +448,11 @@ export function Workspace({ appearance, files, onMenuCommand, browserPreview }: 
           >
             {SIDEBAR_LABELS.outline}
           </Button>
+          {translationGateway && (
+            <Button ref={translationTrigger} onClick={translation.openSettings}>
+              翻译设置
+            </Button>
+          )}
           <Button onClick={openSettings}>外观</Button>
         </nav>
       </header>
@@ -480,9 +530,13 @@ export function Workspace({ appearance, files, onMenuCommand, browserPreview }: 
                     图表与 HTML
                   </Button>
                 )}
-                {activeMode === 'visual' && (
-                  <Button onClick={translation.start} disabled={translation.pending}>
-                    延迟译文测试
+                {activeMode === 'visual' && translationGateway && (
+                  <Button
+                    onClick={translation.toggle}
+                    disabled={saveDisabled}
+                    aria-pressed={translation.enabled}
+                  >
+                    {translation.enabled ? '关闭双语' : '开启双语'}
                   </Button>
                 )}
               </div>
@@ -526,10 +580,12 @@ export function Workspace({ appearance, files, onMenuCommand, browserPreview }: 
                     readMarkdown={() => getEditor()?.capture()?.markdown ?? null}
                   />
                 )}
-                {activeMode === 'visual' && (translation.pending || translation.visible) && (
-                  <output className="workspace__translation-probe" aria-live="polite">
-                    {translation.visible ? '模拟译文 · 延迟结果已经返回。' : '等待模拟译文'}
-                  </output>
+                {translation.current && (
+                  <TranslationStatus
+                    status={translation.current}
+                    composing={composing}
+                    retry={translation.retryFailed}
+                  />
                 )}
               </div>
             </>
@@ -572,6 +628,27 @@ export function Workspace({ appearance, files, onMenuCommand, browserPreview }: 
         state={theme}
         onClose={() => settingsTrigger.current?.focus()}
       />
+      {translation.settingsOpen && translationGateway && (
+        <TranslationSettingsDialog
+          key={translation.settings ? 'ready' : 'reading'}
+          gateway={translationGateway}
+          settings={translation.settings}
+          error={translation.error}
+          retry={translation.retry}
+          onSave={translation.apply}
+          onClose={() => {
+            translation.closeSettings();
+            translationTrigger.current?.focus();
+          }}
+        />
+      )}
+      {translation.consent && translation.settings && (
+        <TranslationConsentDialog
+          destination={translation.settings.baseUrl}
+          onConfirm={translation.confirm}
+          onClose={translation.closeConsent}
+        />
+      )}
       <DocumentDecisionDialog
         decision={actions.decision}
         canSaveTab={document?.editorReady ?? false}

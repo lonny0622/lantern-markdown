@@ -1,3 +1,5 @@
+pub(crate) mod translation;
+
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::{

@@ -9,7 +9,7 @@ import {
   rootCtx,
   sourceParserCtx,
 } from '@milkdown/kit/core';
-import { history } from '@milkdown/kit/plugin/history';
+import { history, redoCommand, undoCommand } from '@milkdown/kit/plugin/history';
 import { listener, listenerCtx } from '@milkdown/kit/plugin/listener';
 import { commonmark, htmlSchema, remarkHtmlTransformer } from '@milkdown/kit/preset/commonmark';
 import { gfm, insertTableCommand } from '@milkdown/kit/preset/gfm';
@@ -27,6 +27,11 @@ import { blockHtml, groupedHtml, inlineHtml } from './blocks/html-schema';
 import { visualCodeHighlight } from './blocks/highlight';
 import { codeBlockView, htmlView } from './blocks/views';
 import { editableTableView } from './table/view';
+import {
+  paragraphTranslationPlugin,
+  readTranslationParagraphs,
+  setParagraphTranslations,
+} from './translation';
 
 import './blocks/blocks.css';
 import './table/table.css';
@@ -104,6 +109,7 @@ export async function createVisualEditor(
     .use(blockHtml)
     .use(groupedHtml)
     .use(visualCodeHighlight)
+    .use(paragraphTranslationPlugin)
     .use(history)
     .use(listener);
   try {
@@ -218,6 +224,8 @@ export async function createVisualEditor(
   }
 
   return {
+    runHistory: (action) =>
+      editor.ctx.get(commandsCtx).call(action === 'undo' ? undoCommand.key : redoCommand.key),
     capture() {
       let snapshot: EditorSnapshot;
       try {
@@ -261,6 +269,10 @@ export async function createVisualEditor(
       return `${anchor}:${head}`;
     },
     isComposing: () => view.composing,
+    readTranslationParagraphs: () => readTranslationParagraphs(view.state.doc),
+    setParagraphTranslations(translations) {
+      if (!view.composing && !isComposing()) setParagraphTranslations(view, translations);
+    },
     beginComposition() {
       compositionBaseline ??= view.state;
       tracker.beginComposition();

@@ -1,6 +1,13 @@
 import type { VisualRecovery } from '../../../platform/contract';
 
-import type { EditorInstance, EditorMode, EditorSnapshot, OnEdit } from './contracts';
+import type {
+  EditorInstance,
+  EditorMode,
+  EditorSnapshot,
+  HistoryAction,
+  OnEdit,
+  ParagraphTranslation,
+} from './contracts';
 import { shouldOpenAsSource } from './markdown-text';
 
 interface SurfaceElements {
@@ -88,6 +95,7 @@ export function createEditorSession(
         previous?.select(snapshot.offset);
       }
       // 编辑会话同步交接可见性和焦点，React 只订阅当前模式。
+      if (next !== mode) instances[mode]?.setParagraphTranslations?.([]);
       elements[mode].inert = true;
       elements[mode].hidden = true;
       mode = next;
@@ -103,6 +111,25 @@ export function createEditorSession(
   return {
     ready: () => instances[mode] !== undefined,
     insertTable: () => !busy && !composing && (instances[mode]?.insertTable?.() ?? false),
+    runHistory(action: HistoryAction) {
+      const editor = instances[mode];
+      return (
+        !busy &&
+        !composing &&
+        active &&
+        !!editor &&
+        !editor.isComposing() &&
+        editor.runHistory(action)
+      );
+    },
+    readTranslationParagraphs: () => {
+      const editor = instances[mode];
+      if (busy || composing || !active || editor?.isComposing()) return [];
+      return editor?.readTranslationParagraphs?.() ?? [];
+    },
+    setParagraphTranslations(translations: readonly ParagraphTranslation[]) {
+      if (!busy && !composing && active) instances[mode]?.setParagraphTranslations?.(translations);
+    },
     readHeadings: () => instances[mode]?.readHeadings() ?? null,
     headingTop: (position: number) => instances[mode]?.headingTop(position) ?? null,
     focus() {
@@ -154,6 +181,7 @@ export function createEditorSession(
     setActive(isActive: boolean) {
       active = isActive;
       if (isActive) instances[mode]?.focus();
+      else instances[mode]?.setParagraphTranslations?.([]);
     },
     beginComposition() {
       composing = true;

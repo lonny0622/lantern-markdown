@@ -25,6 +25,7 @@ export function createBrowserHost(): DesktopHost {
     return file;
   }
   return {
+    translation: null,
     appearance: {
       async getTheme() {
         return theme;

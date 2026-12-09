@@ -26,6 +26,7 @@ export async function startWorkspace() {
         <Workspace
           appearance={prepared}
           files={host.documents}
+          translationGateway={host.translation}
           onMenuCommand={host.onMenuCommand}
           browserPreview={!native}
         />,

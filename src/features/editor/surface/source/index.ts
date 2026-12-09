@@ -1,4 +1,4 @@
-import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
+import { defaultKeymap, history, historyKeymap, redo, undo } from '@codemirror/commands';
 import { markdown as markdownLanguage } from '@codemirror/lang-markdown';
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import { EditorState } from '@codemirror/state';
@@ -50,6 +50,7 @@ export function createSourceEditor(
   const baseline = view.state.doc;
   let needsLineEndingReview = !canPreserveLineEndings;
   return {
+    runHistory: (action) => (action === 'undo' ? undo(view) : redo(view)),
     capture() {
       const unchanged = view.state.doc.eq(baseline);
       return {

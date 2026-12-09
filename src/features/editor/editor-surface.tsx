@@ -2,7 +2,13 @@ import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type
 
 import type { VisualRecovery } from '../../platform/contract';
 import type { EditorHeading } from './outline/entries';
-import type { EditorMode, EditorSnapshot } from './surface/contracts';
+import type {
+  EditorMode,
+  EditorSnapshot,
+  HistoryAction,
+  ParagraphTranslation,
+  TranslationParagraph,
+} from './surface/contracts';
 import { createEditorSession, type EditorSession } from './surface/session';
 
 import './surface/editor.css';
@@ -11,6 +17,9 @@ export interface EditorSurfaceHandle {
   ready(): boolean;
   focus(): void;
   insertTable(): boolean;
+  runHistory(action: HistoryAction): boolean;
+  readTranslationParagraphs(): TranslationParagraph[];
+  setParagraphTranslations(translations: readonly ParagraphTranslation[]): void;
   readHeadings(): EditorHeading[] | null;
   headingTop(position: number): number | null;
   capture(): EditorSnapshot | null;
@@ -122,6 +131,10 @@ export function EditorSurface({
       ready: () => session.current?.ready() ?? false,
       focus: () => session.current?.focus(),
       insertTable: () => session.current?.insertTable() ?? false,
+      runHistory: (action) => session.current?.runHistory(action) ?? false,
+      readTranslationParagraphs: () => session.current?.readTranslationParagraphs() ?? [],
+      setParagraphTranslations: (translations) =>
+        session.current?.setParagraphTranslations(translations),
       readHeadings: () => session.current?.readHeadings() ?? null,
       headingTop: (position) => session.current?.headingTop(position) ?? null,
       capture: () => session.current?.capture() ?? null,
