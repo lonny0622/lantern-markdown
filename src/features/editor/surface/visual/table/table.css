@@ -1,0 +1,36 @@
+.editor-table {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  margin-block: var(--ln-space-4);
+}
+
+.editor-table__tools {
+  margin-block-end: var(--ln-space-1);
+  color: var(--ln-color-text-secondary);
+  font-size: var(--ln-type-ui-small-size);
+}
+
+.editor-table__tools summary {
+  cursor: pointer;
+}
+
+.editor-table__commands {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ln-space-1);
+}
+
+.editor-surface__visual .editor-table .tableWrapper {
+  max-inline-size: 100%;
+  overflow-x: auto;
+}
+
+.editor-table td > p,
+.editor-table th > p {
+  margin: 0;
+}
+
+.editor-table .selectedCell::after {
+  background: var(--ln-color-surface-selection);
+  opacity: 0.65;
+}

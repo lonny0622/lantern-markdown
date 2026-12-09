@@ -54,21 +54,6 @@
   overflow: auto;
 }
 
-.editor-surface__visual .tableWrapper {
-  overflow-x: auto;
-}
-
-.editor-surface__visual :is(td, th) {
-  border: 1px solid var(--ln-role-table-grid);
-  padding: var(--ln-space-2) var(--ln-space-3);
-}
-
-.editor-surface__visual th {
-  border-bottom-color: var(--ln-role-table-header-divider);
-  color: var(--ln-color-text-heading);
-  background: var(--ln-role-table-header-surface);
-}
-
 .editor-surface__source .cm-editor {
   min-block-size: 16rem;
   color: var(--ln-color-text-body);

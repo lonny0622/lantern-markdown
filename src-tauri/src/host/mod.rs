@@ -1,4 +1,5 @@
 mod lifecycle;
+mod menu;
 
 use std::{
     sync::{
@@ -20,6 +21,8 @@ const WORKSPACE_STARTUP_TIMEOUT: Duration = Duration::from_secs(4);
 
 pub(crate) fn run() -> tauri::Result<()> {
     let app = tauri::Builder::default()
+        .menu(menu::build)
+        .on_menu_event(menu::dispatch)
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             let config = app.path().app_config_dir()?;

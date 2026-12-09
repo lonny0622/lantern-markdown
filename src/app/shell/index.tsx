@@ -10,7 +10,14 @@ import {
 } from 'react';
 
 import { describeDocumentError, isDirty, useDocumentSession } from '../../features/documents';
-import { recoveryContent, type EditorMode, type EditorSurfaceHandle } from '../../features/editor';
+import {
+  OutlinePanel,
+  SourcePreview,
+  recoveryContent,
+  useDocumentOutline,
+  type EditorMode,
+  type EditorSurfaceHandle,
+} from '../../features/editor';
 import { useTranslationProbe } from '../../features/translation';
 import {
   DocumentTabs,
@@ -23,7 +30,13 @@ import {
   useWorkspaceCheckpoint,
   type Sidebar,
 } from '../../features/workspace';
-import { toDesktopError, type DocumentFiles, type FolderEntry } from '../../platform/contract';
+import {
+  toDesktopError,
+  type DesktopHost,
+  type DocumentFiles,
+  type FolderEntry,
+  type WorkspaceCommand,
+} from '../../platform/contract';
 import { Button, Notice } from '../../ui/primitives';
 import type { Appearance } from '../appearance';
 import { useDocumentActions } from '../commands/use-document-actions';
@@ -37,16 +50,19 @@ import './workspace.css';
 interface WorkspaceProps {
   appearance: Appearance;
   files: DocumentFiles;
+  onMenuCommand: DesktopHost['onMenuCommand'];
   browserPreview: boolean;
 }
 
-export function Workspace({ appearance, files, browserPreview }: WorkspaceProps) {
+export function Workspace({ appearance, files, onMenuCommand, browserPreview }: WorkspaceProps) {
   const documents = useDocumentSession(files);
   const { document, state, restore, setMode, setNotice } = documents;
   const editorHosts = useRef(new Map<string, EditorSurfaceHandle>());
   const [composing, setComposing] = useState(false);
+  const [previewTab, setPreviewTab] = useState<string | null>(null);
   const closing = useRef(false);
   const editorArea = useRef<HTMLElement>(null);
+  const documentToolbar = useRef<HTMLDivElement>(null);
   const focusOpenedTreeDocument = useRef(false);
   const pendingScroll = useRef<{ tabId: string; offset: number } | null>(null);
   const frame = useRef<HTMLDivElement>(null);
@@ -215,39 +231,63 @@ export function Workspace({ appearance, files, browserPreview }: WorkspaceProps)
     restoreScroll();
   }, [activeId, editorVersion]);
 
-  const onShortcut = useEffectEvent((event: KeyboardEvent) => {
-    if (
-      !(event.metaKey || event.ctrlKey) ||
-      event.altKey ||
-      event.isComposing ||
-      starting ||
-      actions.blocked ||
-      settings.current?.open
-    )
-      return;
-    switch (event.key.toLowerCase()) {
-      case 'o':
-        event.preventDefault();
-        if (event.shiftKey) void chooseFolder();
-        else void actions.open();
+  const runCommand = useEffectEvent((command: WorkspaceCommand) => {
+    if (starting || actions.blocked || settings.current?.open) return;
+    switch (command) {
+      case 'open-file':
+        void actions.open();
         break;
-      case 's':
-        event.preventDefault();
-        actions.saveActive(event.shiftKey);
+      case 'open-folder':
+        void chooseFolder();
         break;
-      case 'w':
-        if (!activeId) break;
-        event.preventDefault();
-        actions.closeTab(activeId);
+      case 'save':
+      case 'save-as':
+        actions.saveActive(command === 'save-as');
+        break;
+      case 'close-tab':
+        if (activeId) actions.closeTab(activeId);
+        break;
+      case 'toggle-mode':
+        void actions.switchMode();
         break;
     }
   });
 
+  const onShortcut = useEffectEvent((event: KeyboardEvent) => {
+    if (!(event.metaKey || event.ctrlKey) || event.altKey || event.isComposing) return;
+    const shortcuts: Readonly<Record<string, WorkspaceCommand | undefined>> = {
+      o: event.shiftKey ? 'open-folder' : 'open-file',
+      s: event.shiftKey ? 'save-as' : 'save',
+      w: activeId && !event.shiftKey ? 'close-tab' : undefined,
+      m: event.shiftKey ? 'toggle-mode' : undefined,
+    };
+    const key = event.key.toLowerCase();
+    const command = Object.hasOwn(shortcuts, key) ? shortcuts[key] : undefined;
+    if (command) {
+      event.preventDefault();
+      runCommand(command);
+    }
+  });
+
   useEffect(() => {
+    let disposed = false;
+    let unlisten: (() => void) | undefined;
     const keyboard = (event: KeyboardEvent) => onShortcut(event);
     window.addEventListener('keydown', keyboard);
-    return () => window.removeEventListener('keydown', keyboard);
-  }, []);
+    void onMenuCommand((command) => {
+      if (!disposed) runCommand(command);
+    })
+      .then((stop) => {
+        if (disposed) stop();
+        else unlisten = stop;
+      })
+      .catch(console.error);
+    return () => {
+      disposed = true;
+      unlisten?.();
+      window.removeEventListener('keydown', keyboard);
+    };
+  }, [onMenuCommand]);
 
   async function chooseFolder() {
     if (actions.blocked || starting) return;
@@ -272,6 +312,16 @@ export function Workspace({ appearance, files, browserPreview }: WorkspaceProps)
   const visibleOverlay = sidebars.overlay;
   const treeVisible = sidebars.inline['file-tree'] || visibleOverlay === 'file-tree';
   const outlineVisible = sidebars.inline.outline || visibleOverlay === 'outline';
+  const outline = useDocumentOutline({
+    tabId: activeId,
+    documentKey: `${activeId}:${editorVersion}:${activeMode}`,
+    revisionKey: `${document?.revision}:${document?.editorReady}`,
+    editor: getEditor,
+    viewport: editorArea,
+    toolbar: documentToolbar,
+    visible: outlineVisible,
+    composing,
+  });
 
   async function openFromTree(entry: FolderEntry) {
     if (!tree.folder || !(await actions.openTreeFile(tree.folder.root.folderId, entry))) return;
@@ -301,7 +351,7 @@ export function Workspace({ appearance, files, browserPreview }: WorkspaceProps)
         trigger={sidebar === 'file-tree' ? fileTreeToggle : outlineToggle}
         close={() => sidebars.close(sidebar)}
       >
-        {sidebar === 'file-tree' && (
+        {sidebar === 'file-tree' ? (
           <FileTree
             tree={tree}
             activePath={document?.displayPath ?? null}
@@ -309,7 +359,19 @@ export function Workspace({ appearance, files, browserPreview }: WorkspaceProps)
             choose={() => void chooseFolder()}
             open={(entry) => void openFromTree(entry)}
           />
-        )}
+        ) : document ? (
+          <OutlinePanel
+            entries={outline.entries}
+            activePosition={outline.activePosition}
+            loading={outline.loading && (document.editorReady || !document.mode)}
+            current={outline.current}
+            collapsed={outline.collapsed}
+            onToggle={outline.toggle}
+            onNavigate={(position) => {
+              if (outline.navigate(position) && isOverlay) closeSidebar('outline');
+            }}
+          />
+        ) : null}
       </SidebarPanel>
     );
   }
@@ -368,12 +430,15 @@ export function Workspace({ appearance, files, browserPreview }: WorkspaceProps)
           className="workspace__editor"
           aria-label="编辑区"
           ref={editorArea}
-          onScroll={request}
+          onScroll={() => {
+            request();
+            outline.locate();
+          }}
           inert={visibleOverlay !== null}
         >
           {document ? (
             <>
-              <div className="workspace__document-toolbar">
+              <div className="workspace__document-toolbar" ref={documentToolbar}>
                 <span
                   className="workspace__filename"
                   title={document.displayPath ?? document.title}
@@ -398,6 +463,23 @@ export function Workspace({ appearance, files, browserPreview }: WorkspaceProps)
                 <Button onClick={() => actions.saveActive(true)} disabled={saveDisabled}>
                   另存为
                 </Button>
+                {activeMode === 'visual' && (
+                  <Button
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => getEditor()?.insertTable()}
+                    disabled={saveDisabled}
+                  >
+                    插入表格
+                  </Button>
+                )}
+                {activeMode === 'source' && (
+                  <Button
+                    aria-expanded={previewTab === activeId}
+                    onClick={() => setPreviewTab(previewTab === activeId ? null : activeId)}
+                  >
+                    图表与 HTML
+                  </Button>
+                )}
                 {activeMode === 'visual' && (
                   <Button onClick={translation.start} disabled={translation.pending}>
                     延迟译文测试
@@ -436,6 +518,14 @@ export function Workspace({ appearance, files, browserPreview }: WorkspaceProps)
                       compositionChanged={compositionChanged}
                     />
                   ))}
+                {activeMode === 'source' && previewTab === activeId && (
+                  <SourcePreview
+                    key={activeId}
+                    revision={document.revision}
+                    composing={composing}
+                    readMarkdown={() => getEditor()?.capture()?.markdown ?? null}
+                  />
+                )}
                 {activeMode === 'visual' && (translation.pending || translation.visible) && (
                   <output className="workspace__translation-probe" aria-live="polite">
                     {translation.visible ? '模拟译文 · 延迟结果已经返回。' : '等待模拟译文'}

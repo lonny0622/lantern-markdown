@@ -1,0 +1,37 @@
+.document-outline__list {
+  display: grid;
+  gap: var(--ln-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.document-outline__list .document-outline__list {
+  padding-inline-start: var(--ln-space-3);
+}
+
+.document-outline__row {
+  display: flex;
+  align-items: center;
+  gap: var(--ln-space-1);
+}
+
+.document-outline__disclosure {
+  flex: none;
+}
+
+.document-outline__heading {
+  display: block;
+  min-inline-size: 0;
+  flex: 1;
+  overflow: hidden;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.document-outline__heading[aria-current='location'] {
+  border-radius: var(--ln-radius-row);
+  background: var(--ln-color-surface-selection);
+  color: var(--ln-role-selection-text);
+}

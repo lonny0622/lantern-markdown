@@ -1,0 +1,18 @@
+.editor-surface :is(.hljs-keyword, .hljs-meta, .hljs-selector-tag) {
+  color: var(--ln-color-syntax-keyword);
+}
+.editor-surface :is(.hljs-comment, .hljs-quote, .hljs-doctag) {
+  color: var(--ln-color-syntax-comment);
+}
+.editor-surface :is(.hljs-string, .hljs-regexp, .hljs-addition) {
+  color: var(--ln-color-syntax-string);
+}
+.editor-surface :is(.hljs-number, .hljs-literal, .hljs-deletion) {
+  color: var(--ln-color-syntax-number);
+}
+.editor-surface :is(.hljs-title, .hljs-built_in, .hljs-type, .hljs-name) {
+  color: var(--ln-color-syntax-function);
+}
+.editor-surface :is(.hljs-attribute, .hljs-attr, .hljs-variable, .hljs-section, .hljs-tag) {
+  color: var(--ln-color-syntax-markdown);
+}

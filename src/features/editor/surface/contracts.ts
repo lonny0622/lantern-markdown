@@ -1,5 +1,7 @@
 import type { VisualRecovery, WorkspaceDraftContent } from '../../../platform/contract';
 
+import type { EditorHeading } from '../outline/entries';
+
 export type EditorMode = 'visual' | 'source';
 
 export interface EditorSnapshot {
@@ -19,12 +21,15 @@ export function recoveryContent(snapshot: EditorSnapshot | null): WorkspaceDraft
 export interface EditorInstance {
   capture(): EditorSnapshot;
   selectionKey(): string;
+  readHeadings(): EditorHeading[] | null;
+  headingTop(position: number): number | null;
   confirmSavedMarkdown?(markdown: string): void;
   isComposing(): boolean;
   beginComposition(): void;
   finishComposition(): void;
   select(offset: number): void;
   focus(): void;
+  insertTable?(): boolean;
   destroy(): void | Promise<void>;
 }
 

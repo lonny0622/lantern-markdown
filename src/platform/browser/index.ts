@@ -129,6 +129,9 @@ export function createBrowserHost(): DesktopHost {
       },
       async finishClose() {},
     },
+    async onMenuCommand() {
+      return () => {};
+    },
     async showWorkspace() {},
   };
 }

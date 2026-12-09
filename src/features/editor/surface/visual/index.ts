@@ -1,5 +1,6 @@
 import {
   Editor,
+  commandsCtx,
   defaultValueCtx,
   editorViewCtx,
   editorViewOptionsCtx,
@@ -10,17 +11,25 @@ import {
 } from '@milkdown/kit/core';
 import { history } from '@milkdown/kit/plugin/history';
 import { listener, listenerCtx } from '@milkdown/kit/plugin/listener';
-import { commonmark } from '@milkdown/kit/preset/commonmark';
-import { gfm } from '@milkdown/kit/preset/gfm';
+import { commonmark, htmlSchema, remarkHtmlTransformer } from '@milkdown/kit/preset/commonmark';
+import { gfm, insertTableCommand } from '@milkdown/kit/preset/gfm';
 import type { Node as ProseNode } from '@milkdown/kit/prose/model';
 import { Selection, type EditorState } from '@milkdown/kit/prose/state';
 import { getMarkdown } from '@milkdown/kit/utils';
 
+import type { EditorHeading } from '../../outline/entries';
 import type { EditorInstance, EditorSnapshot, OnEdit } from '../contracts';
 import { trackCommittedEdits } from '../edit-tracker';
 import { shouldOpenAsSource, splitMarkdown } from '../markdown-text';
 import { keepBlockSpacing, keepsUntouchedSource, patchParagraphs } from './markdown-source';
 import { captureVisualRecovery, restoreVisualRecovery } from './recovery';
+import { blockHtml, groupedHtml, inlineHtml } from './blocks/html-schema';
+import { visualCodeHighlight } from './blocks/highlight';
+import { codeBlockView, htmlView } from './blocks/views';
+import { editableTableView } from './table/view';
+
+import './blocks/blocks.css';
+import './table/table.css';
 
 import '@milkdown/kit/prose/view/style/prosemirror.css';
 import '@milkdown/kit/prose/tables/style/tables.css';
@@ -53,6 +62,8 @@ export async function createVisualEditor(
   onEdit: OnEdit,
 ): Promise<EditorInstance> {
   const { bom, body, lineSeparator } = splitMarkdown(initial.markdown);
+  let compositionBaseline: EditorState | undefined;
+  const isComposing = () => compositionBaseline !== undefined;
   const edits: { tracker?: ReturnType<typeof trackCommittedEdits<ProseNode>> } = {};
   const editor = Editor.make()
     .config((ctx) => {
@@ -62,6 +73,13 @@ export async function createVisualEditor(
       ctx.update(editorViewOptionsCtx, (options) => ({
         ...options,
         attributes: { 'aria-label': 'Markdown 可视编辑', spellcheck: 'false' },
+        nodeViews: {
+          ...options.nodeViews,
+          code_block: codeBlockView(isComposing),
+          html: htmlView(true, isComposing),
+          html_block: htmlView(false, isComposing),
+          table: editableTableView(ctx),
+        },
         handleClick: (_view, _position, event) => {
           if (!(event.target instanceof Element) || !event.target.closest('a[href]')) return false;
           event.preventDefault();
@@ -72,8 +90,20 @@ export async function createVisualEditor(
         edits.tracker?.update(state.doc);
       });
     })
-    .use(commonmark)
+    .use(
+      commonmark.filter(
+        (plugin) =>
+          plugin !== htmlSchema.ctx &&
+          plugin !== htmlSchema.node &&
+          plugin !== remarkHtmlTransformer.options &&
+          plugin !== remarkHtmlTransformer.plugin,
+      ),
+    )
     .use(gfm)
+    .use(inlineHtml)
+    .use(blockHtml)
+    .use(groupedHtml)
+    .use(visualCodeHighlight)
     .use(history)
     .use(listener);
   try {
@@ -93,7 +123,6 @@ export async function createVisualEditor(
     }
   }
   const tracker = trackCommittedEdits(view.state.doc, onEdit);
-  let compositionBaseline: EditorState | undefined;
   edits.tracker = tracker;
   const parse = editor.ctx.get(sourceParserCtx);
   function lfOffset(markdown: string, offset: number): number {
@@ -212,6 +241,21 @@ export async function createVisualEditor(
         },
       };
     },
+    readHeadings() {
+      const headings: EditorHeading[] = [];
+      view.state.doc.descendants((node, position) => {
+        if (node.type.name === 'heading') {
+          const title = node.textContent.trim();
+          if (title) headings.push({ level: Number(node.attrs.level), title, position });
+        }
+        return !node.isTextblock;
+      });
+      return headings;
+    },
+    headingTop(position) {
+      const heading = view.nodeDOM(position);
+      return heading instanceof HTMLElement ? heading.getBoundingClientRect().top : null;
+    },
     selectionKey() {
       const { anchor, head } = view.state.selection;
       return `${anchor}:${head}`;
@@ -235,6 +279,16 @@ export async function createVisualEditor(
     focus() {
       view.focus();
       view.dispatch(view.state.tr.scrollIntoView());
+    },
+    insertTable() {
+      if (
+        view.composing ||
+        isComposing() ||
+        !editor.ctx.get(commandsCtx).call(insertTableCommand.key)
+      )
+        return false;
+      view.focus();
+      return true;
     },
     destroy: async () => {
       await editor.destroy();

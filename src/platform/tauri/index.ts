@@ -1,6 +1,7 @@
 import { isTauri } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
 
-import { isTheme, type DesktopHost } from '../contract';
+import { isTheme, isWorkspaceCommand, type DesktopHost } from '../contract';
 import { documentFiles } from './documents';
 import { invalidResponse, invokeDesktop } from './invoke';
 
@@ -21,6 +22,10 @@ export function createTauriHost(): DesktopHost {
       },
     },
     documents: documentFiles,
+    onMenuCommand: (listener) =>
+      listen<unknown>('workspace-menu', ({ payload }) => {
+        if (isWorkspaceCommand(payload)) listener(payload);
+      }),
     async showWorkspace() {
       await invokeDesktop('show_workspace');
     },

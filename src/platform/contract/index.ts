@@ -53,6 +53,7 @@ export interface AppearancePreferences {
 }
 
 export interface DesktopHost {
+  onMenuCommand(listener: (command: WorkspaceCommand) => void): Promise<() => void>;
   appearance: AppearancePreferences;
   documents: DocumentFiles;
   showWorkspace(): Promise<void>;
@@ -193,6 +194,20 @@ export interface ReplaceFileInput {
   token: number;
   markdown: string;
   editRevision: number;
+}
+
+const WORKSPACE_COMMANDS = [
+  'open-file',
+  'open-folder',
+  'save',
+  'save-as',
+  'close-tab',
+  'toggle-mode',
+] as const;
+export type WorkspaceCommand = (typeof WORKSPACE_COMMANDS)[number];
+
+export function isWorkspaceCommand(value: unknown): value is WorkspaceCommand {
+  return WORKSPACE_COMMANDS.some((command) => command === value);
 }
 
 export interface DocumentFiles {

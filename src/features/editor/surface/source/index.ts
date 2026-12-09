@@ -8,6 +8,8 @@ import { tags } from '@lezer/highlight';
 import type { EditorInstance, EditorSnapshot, OnEdit } from '../contracts';
 import { trackCommittedEdits } from '../edit-tracker';
 import { splitMarkdown } from '../markdown-text';
+import { readSourceHeadings } from './headings';
+import { sourceCodeHighlight } from './highlight';
 
 const sourceHighlighting = HighlightStyle.define([
   { tag: [tags.heading, tags.strong], fontWeight: '600' },
@@ -34,6 +36,7 @@ export function createSourceEditor(
       EditorView.contentAttributes.of({ 'aria-label': 'Markdown 源码', spellcheck: 'false' }),
       EditorView.lineWrapping,
       markdownLanguage(),
+      sourceCodeHighlight,
       syntaxHighlighting(sourceHighlighting),
       history(),
       keymap.of([...defaultKeymap, ...historyKeymap]),
@@ -60,6 +63,11 @@ export function createSourceEditor(
     },
     confirmSavedMarkdown(markdown) {
       if (markdown !== initial.markdown) needsLineEndingReview = false;
+    },
+    readHeadings: () => readSourceHeadings(view.state),
+    headingTop(position) {
+      if (position > view.state.doc.length) return null;
+      return view.documentTop + view.lineBlockAt(position).top;
     },
     selectionKey() {
       const { anchor, head } = view.state.selection.main;

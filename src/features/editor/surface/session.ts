@@ -102,6 +102,9 @@ export function createEditorSession(
 
   return {
     ready: () => instances[mode] !== undefined,
+    insertTable: () => !busy && !composing && (instances[mode]?.insertTable?.() ?? false),
+    readHeadings: () => instances[mode]?.readHeadings() ?? null,
+    headingTop: (position: number) => instances[mode]?.headingTop(position) ?? null,
     focus() {
       if (active) instances[mode]?.focus();
     },

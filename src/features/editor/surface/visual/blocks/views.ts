@@ -1,0 +1,108 @@
+import type { Node as ProseNode } from '@milkdown/kit/prose/model';
+import type { NodeViewConstructor } from '@milkdown/kit/prose/view';
+
+import { createPreview } from '../../../preview/mount';
+
+export function codeBlockView(isComposing: () => boolean): NodeViewConstructor {
+  return (node, view) => {
+    const dom = document.createElement('div');
+    dom.className = 'editor-code-block';
+    const header = document.createElement('div');
+    header.className = 'editor-code-block__header';
+    header.contentEditable = 'false';
+    const label = document.createElement('span');
+    const toggle = document.createElement('button');
+    toggle.className = 'button';
+    toggle.type = 'button';
+    header.append(label, toggle);
+    const pre = document.createElement('pre');
+    const code = document.createElement('code');
+    pre.append(code);
+    const figure = document.createElement('div');
+    figure.className = 'preview-surface editor-code-block__diagram';
+    figure.contentEditable = 'false';
+    dom.append(header, pre, figure);
+    const preview = createPreview(figure, {
+      kind: 'mermaid',
+      isComposing: () => isComposing() || view.composing,
+    });
+    let current = node;
+    let showDiagram = true;
+
+    function update(next: ProseNode) {
+      current = next;
+      const language = String(next.attrs.language ?? '');
+      const diagram = language.trim().toLowerCase() === 'mermaid';
+      label.textContent = language || '纯文本';
+      pre.dataset.language = language;
+      toggle.hidden = !diagram;
+      toggle.textContent = showDiagram ? '收起图表' : '显示图表';
+      toggle.setAttribute('aria-expanded', String(showDiagram));
+      figure.hidden = !diagram || !showDiagram;
+      preview.update(diagram ? next.textContent : '', diagram && showDiagram);
+    }
+
+    toggle.addEventListener('click', () => {
+      showDiagram = !showDiagram;
+      update(current);
+    });
+    update(node);
+    return {
+      dom,
+      contentDOM: code,
+      update(next) {
+        if (next.type !== current.type) return false;
+        update(next);
+        return true;
+      },
+      stopEvent: (event) => event.target instanceof Node && !code.contains(event.target),
+      ignoreMutation: (change) => change.type !== 'selection' && !code.contains(change.target),
+      destroy: preview.destroy,
+    };
+  };
+}
+
+export function htmlView(inline: boolean, isComposing: () => boolean): NodeViewConstructor {
+  return (node, view) => {
+    const dom = document.createElement(inline ? 'span' : 'div');
+    dom.className = inline ? 'editor-html-inline' : 'editor-html-block';
+    dom.contentEditable = 'false';
+    const output = document.createElement(inline ? 'span' : 'div');
+    if (!inline) output.className = 'preview-surface';
+    dom.append(output);
+    const source = document.createElement('pre');
+
+    if (!inline) {
+      const details = document.createElement('details');
+      details.className = 'editor-html-block__source';
+      const summary = document.createElement('summary');
+      summary.textContent = '查看 HTML 源码';
+      details.append(summary, source);
+      dom.append(details);
+    }
+    const preview = createPreview(output, {
+      kind: 'html',
+      inline,
+      isComposing: () => isComposing() || view.composing,
+    });
+
+    function update(next: ProseNode) {
+      const text = String(next.attrs.value ?? '');
+      if (!inline) source.textContent = text;
+      preview.update(text);
+    }
+
+    update(node);
+    return {
+      dom,
+      update(next) {
+        if (next.type !== node.type) return false;
+        update(next);
+        return true;
+      },
+      stopEvent: () => true,
+      ignoreMutation: () => true,
+      destroy: preview.destroy,
+    };
+  };
+}

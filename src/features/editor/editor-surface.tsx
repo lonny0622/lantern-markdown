@@ -1,6 +1,7 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react';
 
 import type { VisualRecovery } from '../../platform/contract';
+import type { EditorHeading } from './outline/entries';
 import type { EditorMode, EditorSnapshot } from './surface/contracts';
 import { createEditorSession, type EditorSession } from './surface/session';
 
@@ -9,6 +10,9 @@ import './surface/editor.css';
 export interface EditorSurfaceHandle {
   ready(): boolean;
   focus(): void;
+  insertTable(): boolean;
+  readHeadings(): EditorHeading[] | null;
+  headingTop(position: number): number | null;
   capture(): EditorSnapshot | null;
   confirmSavedMarkdown(markdown: string): void;
   switchMode(): Promise<EditorMode | null>;
@@ -117,6 +121,9 @@ export function EditorSurface({
     () => ({
       ready: () => session.current?.ready() ?? false,
       focus: () => session.current?.focus(),
+      insertTable: () => session.current?.insertTable() ?? false,
+      readHeadings: () => session.current?.readHeadings() ?? null,
+      headingTop: (position) => session.current?.headingTop(position) ?? null,
       capture: () => session.current?.capture() ?? null,
       confirmSavedMarkdown: (markdown) => session.current?.confirmSavedMarkdown(markdown),
       async switchMode() {

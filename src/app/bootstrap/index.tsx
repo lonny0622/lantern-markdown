@@ -23,7 +23,12 @@ export async function startWorkspace() {
     const mounted = root;
     flushSync(() => {
       mounted.render(
-        <Workspace appearance={prepared} files={host.documents} browserPreview={!native} />,
+        <Workspace
+          appearance={prepared}
+          files={host.documents}
+          onMenuCommand={host.onMenuCommand}
+          browserPreview={!native}
+        />,
       );
     });
   } catch (error) {
