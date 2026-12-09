@@ -26,6 +26,7 @@ import { captureVisualRecovery, restoreVisualRecovery } from './recovery';
 import { blockHtml, groupedHtml, inlineHtml } from './blocks/html-schema';
 import { visualCodeHighlight } from './blocks/highlight';
 import { codeBlockView, htmlView } from './blocks/views';
+import { activeTable } from './table/active';
 import { editableTableView } from './table/view';
 import {
   paragraphTranslationPlugin,
@@ -105,6 +106,7 @@ export async function createVisualEditor(
       ),
     )
     .use(gfm)
+    .use(activeTable)
     .use(inlineHtml)
     .use(blockHtml)
     .use(groupedHtml)

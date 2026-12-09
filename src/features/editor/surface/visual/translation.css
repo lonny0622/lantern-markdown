@@ -1,9 +1,13 @@
 .editor-paragraph-translation {
   margin-block: var(--ln-space-1) var(--ln-space-3);
   padding: var(--ln-space-2) var(--ln-space-3);
+  border-inline-start: 2px solid var(--ln-color-accent-on-soft);
   border-radius: var(--ln-radius-control);
   background: var(--ln-color-surface-translation);
   color: var(--ln-color-text-translation);
+  font-family: var(--ln-type-doc-translation-family);
+  font-size: var(--ln-type-doc-translation-size);
+  line-height: var(--ln-type-doc-translation-line-height);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }

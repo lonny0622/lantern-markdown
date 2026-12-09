@@ -25,9 +25,9 @@
   font-weight: var(--ln-type-ui-body-emphasis-weight);
 }
 
-.editor-table table,
 .preview-surface table {
-  inline-size: 100%;
+  inline-size: auto;
+  max-inline-size: 100%;
   border-collapse: collapse;
   font-variant-numeric: tabular-nums;
   table-layout: auto;
@@ -38,7 +38,7 @@
 .preview-surface td,
 .preview-surface th {
   min-inline-size: 7ch;
-  max-inline-size: 36ch;
+  max-inline-size: 56ch;
   padding: var(--ln-space-2) var(--ln-space-3);
   border: 1px solid var(--ln-role-table-grid);
   vertical-align: top;
@@ -47,15 +47,20 @@
 
 .editor-table th,
 .preview-surface th {
-  border-block-end: 2px solid var(--ln-role-table-header-divider);
+  border-block-end-color: var(--ln-role-table-header-divider);
   background: var(--ln-role-table-header-surface);
-  color: var(--ln-color-text-heading);
-  font-weight: var(--ln-type-ui-body-emphasis-weight);
+  color: var(--ln-color-text-document-heading);
+  font-weight: var(--ln-type-ui-title-weight);
+}
+
+.editor-table th:not([align]),
+.preview-surface th:not([align]) {
+  text-align: start;
 }
 
 .editor-table tbody > tr:nth-child(even) > td,
 .preview-surface tbody > tr:nth-child(even) > td {
-  background: var(--ln-color-surface-chrome);
+  background: var(--ln-color-surface-table-alternate);
 }
 
 .preview-status {

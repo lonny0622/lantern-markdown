@@ -34,8 +34,11 @@
 .editor-code-block__diagram {
   min-block-size: var(--ln-space-6);
   padding: var(--ln-space-3);
-  border-block-start: 1px solid var(--ln-color-border-subtle);
   background: var(--ln-color-surface-canvas);
+}
+
+.editor-code-block__diagram:not([hidden]) + pre:not([hidden]) {
+  border-block-start: 1px solid var(--ln-color-border-subtle);
 }
 
 .editor-html-block {

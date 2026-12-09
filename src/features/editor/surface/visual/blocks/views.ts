@@ -1,10 +1,11 @@
 import type { Node as ProseNode } from '@milkdown/kit/prose/model';
+import { NodeSelection, Selection } from '@milkdown/kit/prose/state';
 import type { NodeViewConstructor } from '@milkdown/kit/prose/view';
 
 import { createPreview } from '../../../preview/mount';
 
 export function codeBlockView(isComposing: () => boolean): NodeViewConstructor {
-  return (node, view) => {
+  return (node, view, getPos) => {
     const dom = document.createElement('div');
     dom.className = 'editor-code-block';
     const header = document.createElement('div');
@@ -21,13 +22,13 @@ export function codeBlockView(isComposing: () => boolean): NodeViewConstructor {
     const figure = document.createElement('div');
     figure.className = 'preview-surface editor-code-block__diagram';
     figure.contentEditable = 'false';
-    dom.append(header, pre, figure);
+    dom.append(header, figure, pre);
     const preview = createPreview(figure, {
       kind: 'mermaid',
       isComposing: () => isComposing() || view.composing,
     });
     let current = node;
-    let showDiagram = true;
+    let showSource = false;
 
     function update(next: ProseNode) {
       current = next;
@@ -36,14 +37,27 @@ export function codeBlockView(isComposing: () => boolean): NodeViewConstructor {
       label.textContent = language || '纯文本';
       pre.dataset.language = language;
       toggle.hidden = !diagram;
-      toggle.textContent = showDiagram ? '收起图表' : '显示图表';
-      toggle.setAttribute('aria-expanded', String(showDiagram));
-      figure.hidden = !diagram || !showDiagram;
-      preview.update(diagram ? next.textContent : '', diagram && showDiagram);
+      toggle.textContent = showSource ? '收起源码' : '查看源码';
+      toggle.setAttribute('aria-expanded', String(diagram && showSource));
+      figure.hidden = !diagram;
+      pre.hidden = diagram && !showSource;
+      preview.update(diagram ? next.textContent : '', diagram);
     }
 
     toggle.addEventListener('click', () => {
-      showDiagram = !showDiagram;
+      if (view.composing || isComposing()) return;
+      showSource = !showSource;
+      if (!showSource) {
+        const from = getPos();
+        const { doc, selection } = view.state;
+        if (from !== undefined && selection.from > from && selection.to < from + current.nodeSize) {
+          const next =
+            Selection.findFrom(doc.resolve(from + current.nodeSize), 1, true) ??
+            Selection.findFrom(doc.resolve(from), -1, true) ??
+            NodeSelection.create(doc, from);
+          view.dispatch(view.state.tr.setSelection(next).setMeta('addToHistory', false));
+        }
+      }
       update(current);
     });
     update(node);

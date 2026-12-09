@@ -13,7 +13,7 @@ import {
 } from '@milkdown/kit/prose/tables';
 import type { NodeViewConstructor } from '@milkdown/kit/prose/view';
 
-const MIN_CELL_WIDTH_PX = 120;
+const MIN_CELL_WIDTH_PX = 72;
 
 export function editableTableView(ctx: Ctx): NodeViewConstructor {
   return (node, view, getPos) => {
@@ -24,9 +24,14 @@ export function editableTableView(ctx: Ctx): NodeViewConstructor {
     tools.className = 'editor-table__tools';
     tools.contentEditable = 'false';
     const summary = document.createElement('summary');
-    summary.textContent = '表格操作';
+    summary.className = 'button button--plain';
+    summary.textContent = '⋯';
+    summary.setAttribute('aria-label', '表格操作');
+    summary.title = '表格操作';
     const row = document.createElement('div');
     row.className = 'editor-table__commands';
+    row.setAttribute('role', 'group');
+    row.setAttribute('aria-label', '行列和对齐');
     tools.append(summary, row);
     dom.append(tools, table.dom);
     const commands = ctx.get(commandsCtx);
@@ -51,15 +56,23 @@ export function editableTableView(ctx: Ctx): NodeViewConstructor {
       button.addEventListener('click', () => {
         if (!selectCell()) return;
         run();
+        tools.open = false;
         view.focus();
       });
       row.append(button);
     }
 
-    addAction('添加行', () => {
+    tools.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape' || !tools.open) return;
+      event.preventDefault();
+      tools.open = false;
+      summary.focus();
+    });
+
+    addAction('在下方插入行', () => {
       commands.call(addRowAfterCommand.key);
     });
-    addAction('添加列', () => {
+    addAction('在右侧插入列', () => {
       commands.call(addColAfterCommand.key);
     });
     addAction('删除行', () => {
@@ -71,8 +84,14 @@ export function editableTableView(ctx: Ctx): NodeViewConstructor {
     addAction('删除列', () => {
       if (TableMap.get(table.node).width > 1) deleteColumn(view.state, view.dispatch);
     });
-    addAction('居中', () => {
+    addAction('左对齐', () => {
+      commands.call(setAlignCommand.key, 'left');
+    });
+    addAction('居中对齐', () => {
       commands.call(setAlignCommand.key, 'center');
+    });
+    addAction('右对齐', () => {
+      commands.call(setAlignCommand.key, 'right');
     });
     addAction('删除表格', () => {
       deleteTable(view.state, view.dispatch);

@@ -1,23 +1,67 @@
 .editor-table {
+  position: relative;
   min-inline-size: 0;
   max-inline-size: 100%;
-  margin-block: var(--ln-space-4);
+  margin-block: var(--ln-space-5);
 }
 
 .editor-table__tools {
-  margin-block-end: var(--ln-space-1);
-  color: var(--ln-color-text-secondary);
-  font-size: var(--ln-type-ui-small-size);
+  position: absolute;
+  z-index: 1;
+  inset-block-start: 0;
+  inset-inline-end: var(--ln-space-2);
+  transform: translateY(-55%);
+  opacity: 0;
+  pointer-events: none;
 }
 
-.editor-table__tools summary {
-  cursor: pointer;
+.editor-table:hover .editor-table__tools,
+.editor-table--active .editor-table__tools,
+.editor-table__tools:focus-within,
+.editor-table__tools[open] {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.editor-table__tools > summary {
+  min-block-size: var(--ln-space-5);
+  min-inline-size: var(--ln-layout-button-height);
+  padding: 0;
+  border-color: var(--ln-color-document-rule);
+  border-radius: var(--ln-radius-control);
+  background: var(--ln-color-surface-canvas);
+  color: var(--ln-color-text-secondary);
+  list-style: none;
+}
+
+.editor-table__tools > summary::-webkit-details-marker {
+  display: none;
 }
 
 .editor-table__commands {
-  display: flex;
-  flex-wrap: wrap;
+  position: absolute;
+  z-index: 1;
+  inset-block-start: calc(100% + var(--ln-space-1));
+  inset-inline-end: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  inline-size: min(15rem, calc(100vw - 2 * var(--ln-space-6)));
   gap: var(--ln-space-1);
+  padding: var(--ln-space-1);
+  border: 1px solid var(--ln-color-document-rule);
+  border-radius: var(--ln-radius-control);
+  background: var(--ln-color-surface-canvas);
+  box-shadow: var(--ln-elevation-floating);
+}
+
+.editor-table__commands .button {
+  justify-content: start;
+  padding-inline: var(--ln-space-2);
+  font-size: var(--ln-type-ui-small-size);
+}
+
+.editor-table__commands .button:last-child {
+  color: var(--ln-color-status-error-text);
 }
 
 .editor-surface__visual .editor-table .tableWrapper {
@@ -25,12 +69,23 @@
   overflow-x: auto;
 }
 
-.editor-table td > p,
-.editor-table th > p {
+.ProseMirror .editor-table table {
+  inline-size: auto;
+  max-inline-size: 100%;
+  font-variant-numeric: tabular-nums;
+  table-layout: auto;
+}
+
+.editor-surface__visual .ProseMirror .editor-table :is(td, th) > p {
   margin: 0;
 }
 
+.editor-table :is(td, th) {
+  font-size: var(--ln-type-doc-table-size);
+  line-height: var(--ln-type-doc-table-line-height);
+}
+
 .editor-table .selectedCell::after {
-  background: var(--ln-color-surface-selection);
+  background: var(--ln-color-accent-soft);
   opacity: 0.65;
 }
