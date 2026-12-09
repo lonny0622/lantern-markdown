@@ -117,13 +117,20 @@ export interface FolderEntry {
 
 export interface FolderTree {
   folderId: string;
+  expanded: boolean;
   expandedDirectories: string[][];
 }
 
 export interface RestoredFolder {
   root: FolderRoot;
+  expanded: boolean;
   expandedDirectories: string[][];
   issue: DesktopErrorCode | null;
+}
+
+export interface OpenedFolders {
+  folders: FolderRoot[];
+  failures: OpenBatch['failures'];
 }
 
 export interface VisualRecovery {
@@ -162,7 +169,7 @@ export interface WorkspaceRestoration {
   generation: number;
   activeTabId: string | null;
   tabs: RestoredTab[];
-  folderTree: RestoredFolder | null;
+  folders: RestoredFolder[];
   sidebars: SidebarState;
   issues: DesktopErrorCode[];
 }
@@ -172,7 +179,7 @@ export interface WorkspaceCheckpoint {
   sequence: number;
   activeTabId: string | null;
   tabs: CheckpointTab[];
-  folderTree: FolderTree | null;
+  folders: FolderTree[];
   sidebars: SidebarState;
 }
 
@@ -224,7 +231,7 @@ export interface DocumentFiles {
   chooseFiles(): Promise<OpenBatch>;
   takeOpenRequests(): Promise<OpenBatch>;
   onOpenRequests(listener: () => void): Promise<() => void>;
-  chooseFolder(): Promise<FolderRoot | null>;
+  chooseFolders(): Promise<OpenedFolders>;
   listFolder(folderId: string, path: string[]): Promise<FolderEntry[]>;
   openFolderFile(folderId: string, path: string[]): Promise<FileSnapshot>;
   readFile(fileId: string): Promise<FileSnapshot>;

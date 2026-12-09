@@ -5,6 +5,7 @@ import {
   type FolderEntry,
   type FolderRoot,
   type OpenBatch,
+  type OpenedFolders,
   type RestoredFolder,
   type RestoredTab,
   type WorkspaceDraft,
@@ -59,8 +60,14 @@ export function isOpenBatch(value: unknown): value is OpenBatch {
     isRecord(value) &&
     Array.isArray(value.files) &&
     value.files.every(isFile) &&
-    Array.isArray(value.failures) &&
-    value.failures.every(
+    isOpenFailures(value.failures)
+  );
+}
+
+function isOpenFailures(value: unknown): value is OpenBatch['failures'] {
+  return (
+    Array.isArray(value) &&
+    value.every(
       (item) =>
         isRecord(item) &&
         typeof item.displayPath === 'string' &&
@@ -68,6 +75,15 @@ export function isOpenBatch(value: unknown): value is OpenBatch {
         isDesktopErrorCode(item.error.code) &&
         (item.error.retryAfterMs === null || isRevision(item.error.retryAfterMs)),
     )
+  );
+}
+
+export function isOpenedFolders(value: unknown): value is OpenedFolders {
+  return (
+    isRecord(value) &&
+    Array.isArray(value.folders) &&
+    value.folders.every(isFolder) &&
+    isOpenFailures(value.failures)
   );
 }
 
@@ -114,6 +130,7 @@ function isRestoredFolder(value: unknown): value is RestoredFolder {
   return (
     isRecord(value) &&
     isFolder(value.root) &&
+    typeof value.expanded === 'boolean' &&
     Array.isArray(value.expandedDirectories) &&
     value.expandedDirectories.every(isPath) &&
     (value.issue === null || isDesktopErrorCode(value.issue))
@@ -127,7 +144,8 @@ export function isRestoration(value: unknown): value is WorkspaceRestoration {
     isNullableString(value.activeTabId) &&
     Array.isArray(value.tabs) &&
     value.tabs.every(isRestoredTab) &&
-    (value.folderTree === null || isRestoredFolder(value.folderTree)) &&
+    Array.isArray(value.folders) &&
+    value.folders.every(isRestoredFolder) &&
     isRecord(value.sidebars) &&
     typeof value.sidebars.fileTree === 'boolean' &&
     typeof value.sidebars.outline === 'boolean' &&

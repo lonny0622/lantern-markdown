@@ -7,8 +7,10 @@ fn restores_each_tab_and_folder_independently_after_reopening() {
     let base = fs::canonicalize(temp.path()).unwrap();
     let config = base.join("profile");
     let root = base.join("notes");
+    let other = base.join("other");
     let nested = root.join("nested");
     fs::create_dir_all(&nested).unwrap();
+    fs::create_dir(&other).unwrap();
     let first = root.join("同名.md");
     let second = nested.join("同名.md");
     fs::write(&first, "first").unwrap();
@@ -23,6 +25,7 @@ fn restores_each_tab_and_folder_independently_after_reopening() {
         let one = documents.open(&first).unwrap();
         let two = documents.open(&second).unwrap();
         let folder = folders.open(&root).unwrap();
+        let sibling = folders.open(&other).unwrap();
         let checkpoint = || Checkpoint {
             generation: initial.generation,
             sequence: 2,
@@ -53,10 +56,18 @@ fn restores_each_tab_and_folder_independently_after_reopening() {
                     }),
                 })
                 .collect(),
-            folder_tree: Some(FolderTree {
-                folder_id: folder.folder_id.clone(),
-                expanded_directories: vec![vec!["nested".into()]],
-            }),
+            folders: vec![
+                FolderTree {
+                    folder_id: folder.folder_id.clone(),
+                    expanded: true,
+                    expanded_directories: vec![vec!["nested".into()]],
+                },
+                FolderTree {
+                    folder_id: sibling.folder_id.clone(),
+                    expanded: false,
+                    expanded_directories: vec![],
+                },
+            ],
             sidebars: Sidebars {
                 file_tree: true,
                 outline: false,
@@ -99,9 +110,16 @@ fn restores_each_tab_and_folder_independently_after_reopening() {
             "草稿 two"
         );
         assert!(reopened.sidebars.file_tree);
+        assert_eq!(reopened.folders[0].expanded_directories, [vec!["nested"]]);
+        assert!(reopened.folders[0].expanded);
+        assert!(!reopened.folders[1].expanded);
         assert_eq!(
-            reopened.folder_tree.unwrap().expanded_directories,
-            [vec!["nested"]]
+            folders.path(&reopened.folders[0].root.folder_id).unwrap(),
+            root
+        );
+        assert_eq!(
+            folders.path(&reopened.folders[1].root.folder_id).unwrap(),
+            other
         );
     }
 
@@ -165,10 +183,11 @@ fn missing_root_does_not_block_documents_outside_it() {
                     retain_draft: false,
                     draft: None,
                 }],
-                folder_tree: Some(FolderTree {
+                folders: vec![FolderTree {
                     folder_id: folder.folder_id,
+                    expanded: true,
                     expanded_directories: vec![],
-                }),
+                }],
                 sidebars: Sidebars::default(),
             },
             &documents,
@@ -180,7 +199,7 @@ fn missing_root_does_not_block_documents_outside_it() {
         .restore(&Documents::default(), &Folders::default())
         .unwrap();
     assert!(matches!(
-        restored.folder_tree.unwrap().issue,
+        restored.folders[0].issue,
         Some(ErrorCode::NotFound)
     ));
     assert_eq!(
@@ -230,7 +249,7 @@ fn recovery_tabs_do_not_exhaust_the_file_checkpoint_limit() {
         sequence: 1,
         active_tab_id: Some("recovered".into()),
         tabs: file_tabs.chain([recovered]).collect(),
-        folder_tree: None,
+        folders: vec![],
         sidebars: Sidebars::default(),
     };
     workspace
@@ -274,7 +293,7 @@ fn oversized_draft_keeps_previous_revision_without_blocking_other_tabs() {
                     sequence,
                     tabs,
                     active_tab_id: Some("other".into()),
-                    folder_tree: None,
+                    folders: vec![],
                     sidebars: Sidebars::default(),
                 },
                 &documents,
@@ -333,7 +352,7 @@ fn unreadable_draft_keeps_its_manifest_reference_across_checkpoints() {
             draft,
             retain_draft: false,
         }],
-        folder_tree: None,
+        folders: vec![],
         sidebars: Sidebars::default(),
     };
     let first = workspace.restore(&documents, &folders).unwrap();
@@ -365,4 +384,26 @@ fn unreadable_draft_keeps_its_manifest_reference_across_checkpoints() {
         assert_eq!(current.tabs[0].draft.as_ref(), Some(key));
         assert_eq!(fs::read(&draft_path).unwrap(), b"damaged");
     }
+}
+
+#[test]
+fn restores_a_legacy_single_folder_as_an_expanded_root() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = fs::canonicalize(temp.path()).unwrap();
+    let manifest = serde_json::json!({
+        "schemaVersion": 1,
+        "sequence": 9,
+        "tabs": [],
+        "folderTree": { "path": root, "expandedDirectories": [["guide"]] },
+        "sidebars": { "fileTree": true, "outline": false }
+    });
+    fs::write(root.join("workspace.json"), manifest.to_string()).unwrap();
+    let workspace = Workspace::new(root).unwrap();
+    let restored = workspace
+        .restore(&Documents::default(), &Folders::default())
+        .unwrap();
+    assert_eq!(restored.folders.len(), 1);
+    assert!(restored.folders[0].expanded);
+    assert_eq!(restored.folders[0].expanded_directories, [vec!["guide"]]);
+    assert!(restored.folders[0].issue.is_none());
 }

@@ -132,6 +132,7 @@ pub(crate) struct CheckpointTab {
 #[serde(rename_all = "camelCase")]
 pub(crate) struct FolderTree {
     pub folder_id: String,
+    pub expanded: bool,
     pub expanded_directories: Vec<Vec<String>>,
 }
 
@@ -142,7 +143,7 @@ pub(crate) struct Checkpoint {
     pub sequence: u64,
     pub active_tab_id: Option<String>,
     pub tabs: Vec<CheckpointTab>,
-    pub folder_tree: Option<FolderTree>,
+    pub folders: Vec<FolderTree>,
     pub sidebars: Sidebars,
 }
 
@@ -163,8 +164,16 @@ pub(crate) struct RestoredTab {
 #[serde(rename_all = "camelCase")]
 pub(crate) struct RestoredFolder {
     pub root: FolderRoot,
+    pub expanded: bool,
     pub expanded_directories: Vec<Vec<String>>,
     pub issue: Option<ErrorCode>,
+}
+
+#[derive(Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct OpenedFolders {
+    pub folders: Vec<FolderRoot>,
+    pub failures: Vec<OpenFailure>,
 }
 
 #[derive(Serialize)]
@@ -173,7 +182,7 @@ pub(crate) struct Restoration {
     pub generation: u64,
     pub active_tab_id: Option<String>,
     pub tabs: Vec<RestoredTab>,
-    pub folder_tree: Option<RestoredFolder>,
+    pub folders: Vec<RestoredFolder>,
     pub sidebars: Sidebars,
     pub issues: Vec<ErrorCode>,
 }
@@ -244,15 +253,16 @@ mod tests {
                 }),
                 issue: None,
             }],
-            folder_tree: Some(RestoredFolder {
+            folders: vec![RestoredFolder {
                 root: FolderRoot {
                     folder_id: "2".into(),
                     name: "workspace".into(),
                     display_path: "/workspace".into(),
                 },
                 expanded_directories: vec![vec!["guide".into()]],
+                expanded: false,
                 issue: Some(ErrorCode::NotAuthorized),
-            }),
+            }],
             sidebars: Sidebars {
                 file_tree: true,
                 outline: false,

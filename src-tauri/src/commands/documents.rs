@@ -6,8 +6,8 @@ use tauri_plugin_dialog::DialogExt;
 use crate::{
     contracts::{
         workspace::{
-            Checkpoint, CheckpointReceipt, FolderEntry, FolderInput, FolderRoot, OpenBatch,
-            OpenFailure, ReplaceFileInput, Restoration, SaveAsInput, SaveAsOutcome, SaveAsResult,
+            Checkpoint, CheckpointReceipt, FolderEntry, FolderInput, OpenBatch, OpenFailure,
+            OpenedFolders, ReplaceFileInput, Restoration, SaveAsInput, SaveAsOutcome, SaveAsResult,
         },
         DesktopError, ErrorCode, FileSnapshot, SaveFileInput, SaveFileResult,
     },
@@ -83,20 +83,33 @@ pub(crate) async fn take_open_requests(
 }
 
 #[tauri::command]
-pub(crate) async fn choose_folder(
+pub(crate) async fn choose_folders(
     window: WebviewWindow,
     folders: State<'_, Arc<Folders>>,
-) -> Result<Option<FolderRoot>, DesktopError> {
+) -> Result<OpenedFolders, DesktopError> {
     let folders = Arc::clone(&folders);
     blocking(move || {
-        window
+        let selection = window
             .dialog()
             .file()
             .set_title("打开文件夹")
             .set_parent(&window)
-            .blocking_pick_folder()
-            .map(|target| folders.open(&target.into_path().map_err(|_| ErrorCode::InvalidInput)?))
-            .transpose()
+            .blocking_pick_folders()
+            .unwrap_or_default();
+        let mut batch = OpenedFolders::default();
+        for path in selection
+            .into_iter()
+            .filter_map(|path| path.into_path().ok())
+        {
+            match folders.open(&path) {
+                Ok(folder) => batch.folders.push(folder),
+                Err(error) => batch.failures.push(OpenFailure {
+                    display_path: path.to_string_lossy().into_owned(),
+                    error: DesktopError::new(error),
+                }),
+            }
+        }
+        Ok(batch)
     })
     .await
 }

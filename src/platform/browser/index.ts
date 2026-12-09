@@ -44,8 +44,8 @@ export function createBrowserHost(): DesktopHost {
       async onOpenRequests() {
         return () => {};
       },
-      async chooseFolder() {
-        return folder;
+      async chooseFolders() {
+        return { folders: [folder], failures: [] };
       },
       async listFolder(_folderId, path) {
         return path.length
@@ -103,13 +103,12 @@ export function createBrowserHost(): DesktopHost {
             file: tab.fileId ? getFile(tab.fileId) : null,
             issue: null,
           })),
-          folderTree:
-            (saved?.folderTree && {
-              root: folder,
-              expandedDirectories: saved.folderTree.expandedDirectories,
-              issue: null,
-            }) ||
-            null,
+          folders: (saved?.folders ?? []).map(({ expanded, expandedDirectories }) => ({
+            root: folder,
+            expanded,
+            expandedDirectories,
+            issue: null,
+          })),
           sidebars: saved?.sidebars ?? { fileTree: false, outline: false },
           issues: [],
         };

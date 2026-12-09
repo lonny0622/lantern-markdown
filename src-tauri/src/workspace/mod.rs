@@ -106,7 +106,7 @@ impl Workspace {
             generation: writer.generation,
             active_tab_id: None,
             tabs: vec![],
-            folder_tree: None,
+            folders: vec![],
             sidebars: Sidebars::default(),
             issues: vec![],
         };
@@ -225,14 +225,19 @@ impl Workspace {
                     .map(|tab| tab.tab_id.clone());
             }
         }
-        if let Some(folder) = manifest.folder_tree {
+        let mut seen_folders = HashSet::new();
+        for folder in manifest.folders {
+            if !seen_folders.insert(folder.path.clone()) {
+                continue;
+            }
             let issue = match fs::canonicalize(&folder.path) {
                 Ok(path) if path == folder.path && path.is_dir() => None,
                 Ok(_) => Some(ErrorCode::NotAuthorized),
                 Err(error) => Some(map_io(error)),
             };
-            result.folder_tree = Some(RestoredFolder {
+            result.folders.push(RestoredFolder {
                 root: folders.restore(folder.path)?,
+                expanded: folder.expanded,
                 expanded_directories: folder.expanded_directories,
                 issue,
             });
@@ -369,25 +374,28 @@ impl Workspace {
                 draft,
             });
         }
-        let folder_tree = input
-            .folder_tree
-            .map(|folder| {
-                let path = folders.path(&folder.folder_id)?;
-                for expanded in &folder.expanded_directories {
-                    join_relative(&path, expanded)?;
-                }
-                Ok(StoredFolder {
-                    path,
-                    expanded_directories: folder.expanded_directories,
-                })
-            })
-            .transpose()?;
+        let mut seen_folders = HashSet::new();
+        let mut stored_folders = Vec::new();
+        for folder in input.folders {
+            let path = folders.path(&folder.folder_id)?;
+            if !seen_folders.insert(path.clone()) {
+                continue;
+            }
+            for expanded in &folder.expanded_directories {
+                join_relative(&path, expanded)?;
+            }
+            stored_folders.push(StoredFolder {
+                path,
+                expanded: folder.expanded,
+                expanded_directories: folder.expanded_directories,
+            });
+        }
         let active_tab_id = input.active_tab_id.filter(|id| seen.contains(id));
         let manifest = Manifest::new(
             input.sequence,
             active_tab_id,
             tabs,
-            folder_tree,
+            stored_folders,
             input.sidebars,
         );
         storage::write_manifest(&self.directory, &manifest)?;

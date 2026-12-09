@@ -24,7 +24,10 @@ pub(super) struct Manifest {
     sequence: u64,
     pub(super) active_tab_id: Option<String>,
     pub(super) tabs: Vec<StoredTab>,
-    pub(super) folder_tree: Option<StoredFolder>,
+    #[serde(default)]
+    pub(super) folders: Vec<StoredFolder>,
+    #[serde(rename = "folderTree", skip_serializing)]
+    legacy_folder_tree: Option<StoredFolder>,
     pub(super) sidebars: Sidebars,
 }
 
@@ -33,7 +36,7 @@ impl Manifest {
         sequence: u64,
         active_tab_id: Option<String>,
         tabs: Vec<StoredTab>,
-        folder_tree: Option<StoredFolder>,
+        folders: Vec<StoredFolder>,
         sidebars: Sidebars,
     ) -> Self {
         Self {
@@ -41,7 +44,8 @@ impl Manifest {
             sequence,
             active_tab_id,
             tabs,
-            folder_tree,
+            folders,
+            legacy_folder_tree: None,
             sidebars,
         }
     }
@@ -62,7 +66,13 @@ pub(super) struct StoredTab {
 #[serde(rename_all = "camelCase")]
 pub(super) struct StoredFolder {
     pub(super) path: PathBuf,
+    #[serde(default = "legacy_root_expanded")]
+    pub(super) expanded: bool,
     pub(super) expanded_directories: Vec<Vec<String>>,
+}
+
+fn legacy_root_expanded() -> bool {
+    true
 }
 
 #[derive(Deserialize, Serialize)]
@@ -84,12 +94,15 @@ fn read_json<T: DeserializeOwned>(path: &Path) -> Result<Option<T>, ErrorCode> {
 }
 
 pub(super) fn read_manifest(directory: &Path) -> Result<Option<Manifest>, ErrorCode> {
-    let manifest = read_json::<Manifest>(&directory.join("workspace.json"))?;
+    let mut manifest = read_json::<Manifest>(&directory.join("workspace.json"))?;
     if manifest
         .as_ref()
         .is_some_and(|value| value.schema_version != SCHEMA_VERSION)
     {
         return Err(ErrorCode::RecoveryIncompatible);
+    }
+    if let Some(manifest) = manifest.as_mut().filter(|value| value.folders.is_empty()) {
+        manifest.folders.extend(manifest.legacy_folder_tree.take());
     }
     Ok(manifest)
 }

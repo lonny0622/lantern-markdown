@@ -13,7 +13,7 @@ import {
 interface StartupOptions {
   files: DocumentFiles;
   restore(snapshot: WorkspaceRestoration): void;
-  restoreTree(folder: RestoredFolder | null): void;
+  restoreTree(folders: RestoredFolder[]): void;
   setExpanded(preferences: SidebarPreferences): void;
   setNotice(message: string): void;
 }
@@ -44,7 +44,7 @@ export function useWorkspaceStartup({
         if (cancelled || request.applied) return;
         request.applied = true;
         restore(snapshot);
-        restoreTree(snapshot.folderTree);
+        restoreTree(snapshot.folders);
         setExpanded({
           'file-tree': snapshot.sidebars.fileTree,
           outline: snapshot.sidebars.outline,

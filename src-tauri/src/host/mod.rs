@@ -57,7 +57,7 @@ pub(crate) fn run() -> tauri::Result<()> {
             commands::set_theme,
             commands::show_workspace,
             commands::documents::choose_files,
-            commands::documents::choose_folder,
+            commands::documents::choose_folders,
             commands::documents::list_folder,
             commands::documents::open_folder_file,
             commands::documents::take_open_requests,

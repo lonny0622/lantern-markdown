@@ -16,17 +16,6 @@
   padding-inline: var(--ln-space-2);
 }
 
-.file-tree__actions strong {
-  min-inline-size: 0;
-  flex: 1;
-  overflow: hidden;
-  color: var(--ln-color-text-muted);
-  font-size: var(--ln-type-ui-label-size);
-  font-weight: var(--ln-type-ui-label-weight);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .file-tree__hint {
   padding-inline: var(--ln-space-2);
 }
@@ -61,6 +50,30 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.file-tree__root-row {
+  display: flex;
+  align-items: center;
+}
+
+.file-tree__root-row .file-tree__entry {
+  min-inline-size: 0;
+  flex: 1;
+  font-weight: var(--ln-type-ui-body-emphasis-weight);
+}
+
+.file-tree__remove {
+  inline-size: var(--ln-layout-navigation-row-height);
+  min-block-size: var(--ln-layout-navigation-row-height);
+  flex: none;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.file-tree__root-row:is(:hover, :focus-within) .file-tree__remove {
+  opacity: 1;
+  pointer-events: auto;
 }
 
 .file-tree__disclosure,

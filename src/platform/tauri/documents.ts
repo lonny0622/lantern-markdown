@@ -4,9 +4,9 @@ import type { DocumentFiles } from '../contract';
 import { invokeDesktop, invalidResponse } from './invoke';
 import {
   isFile,
-  isFolder,
   isFolderEntry,
   isOpenBatch,
+  isOpenedFolders,
   isRestoration,
   isCheckpointReceipt,
   isSaveReceipt,
@@ -30,9 +30,9 @@ export const documentFiles: DocumentFiles = {
   chooseFiles: () => readBatch('choose_files'),
   takeOpenRequests: () => readBatch('take_open_requests'),
   onOpenRequests: (listener) => listen('open-requests-available', listener),
-  async chooseFolder() {
-    const result = await invokeDesktop('choose_folder');
-    if (result !== null && !isFolder(result)) throw invalidResponse();
+  async chooseFolders() {
+    const result = await invokeDesktop('choose_folders');
+    if (!isOpenedFolders(result)) throw invalidResponse();
     return result;
   },
   async listFolder(folderId, path) {

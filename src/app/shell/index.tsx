@@ -167,12 +167,11 @@ export function Workspace({
       return {
         activeTabId: documents.getState().activeTabId,
         tabs: documents.checkpointTabs(),
-        folderTree: tree.folder
-          ? {
-              folderId: tree.folder.root.folderId,
-              expandedDirectories: tree.folder.expandedDirectories,
-            }
-          : null,
+        folders: tree.folders.map(({ root, expanded, expandedDirectories }) => ({
+          folderId: root.folderId,
+          expanded,
+          expandedDirectories,
+        })),
         sidebars: { fileTree: expanded['file-tree'], outline: expanded.outline },
       };
     },
@@ -219,7 +218,7 @@ export function Workspace({
     actions.switching,
     documents.busy,
     state,
-    tree.folder,
+    tree.folders,
     expanded,
     request,
   ]);
@@ -344,9 +343,14 @@ export function Workspace({
 
   async function chooseFolder() {
     if (actions.blocked || starting) return;
-    const root = await documents.run(() => files.chooseFolder());
-    if (!root) return;
-    restoreTree({ root, expandedDirectories: [], issue: null });
+    const batch = await documents.run(() => files.chooseFolders());
+    if (!batch) return;
+    if (batch.failures[0]) {
+      const failure = batch.failures[0];
+      setNotice(`${failure.displayPath} · ${describeDocumentError(failure.error.code)}`);
+    }
+    if (!batch.folders.length) return;
+    tree.add(batch.folders);
     if (!sidebars.inline['file-tree'] && sidebars.overlay !== 'file-tree')
       sidebars.toggle('file-tree');
   }
@@ -380,8 +384,8 @@ export function Workspace({
     composing,
   });
 
-  async function openFromTree(entry: FolderEntry) {
-    if (!tree.folder || !(await actions.openTreeFile(tree.folder.root.folderId, entry))) return;
+  async function openFromTree(folderId: string, entry: FolderEntry) {
+    if (!(await actions.openTreeFile(folderId, entry))) return;
     if (visibleOverlay === 'file-tree') {
       focusOpenedDocument.current = true;
       if (!documents.getState().pendingTabId) sidebars.close('file-tree');
@@ -422,7 +426,7 @@ export function Workspace({
             activePath={document?.displayPath ?? null}
             disabled={starting || actions.blocked}
             choose={() => void chooseFolder()}
-            open={(entry) => void openFromTree(entry)}
+            open={(folderId, entry) => void openFromTree(folderId, entry)}
           />
         ) : document ? (
           <OutlinePanel

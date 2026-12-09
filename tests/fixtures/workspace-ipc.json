@@ -45,15 +45,21 @@
         "issue": null
       }
     ],
-    "folderTree": {
-      "root": { "folderId": "2", "name": "workspace", "displayPath": "/workspace" },
-      "expandedDirectories": [["guide"]],
-      "issue": "notAuthorized"
-    },
+    "folders": [
+      {
+        "root": { "folderId": "2", "name": "workspace", "displayPath": "/workspace" },
+        "expanded": false,
+        "expandedDirectories": [["guide"]],
+        "issue": "notAuthorized"
+      }
+    ],
     "sidebars": { "fileTree": true, "outline": false },
     "issues": ["recoveryIncompatible"]
   },
   "saveReceipt": { "version": "saved", "editRevision": 7 },
-  "checkpointReceipt": { "sequence": 11, "draftFailures": [{ "tabId": "only", "code": "invalidInput" }] },
+  "checkpointReceipt": {
+    "sequence": 11,
+    "draftFailures": [{ "tabId": "only", "code": "invalidInput" }]
+  },
   "conflict": { "code": "fileConflict", "retryAfterMs": null }
 }

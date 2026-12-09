@@ -1,4 +1,4 @@
-import type { FolderEntry } from '../../../platform/contract';
+import type { FolderEntry, RestoredFolder } from '../../../platform/contract';
 import { NavigationScroll, stickyAncestor } from '../../../ui/navigation';
 import { Button, Icon, IconButton } from '../../../ui/primitives';
 import { branchKey, type useFileTree } from './use-file-tree';
@@ -10,7 +10,7 @@ interface FileTreeProps {
   activePath: string | null;
   disabled: boolean;
   choose(): void;
-  open(entry: FolderEntry): void;
+  open(folderId: string, entry: FolderEntry): void;
 }
 
 interface EntryProps {
@@ -55,13 +55,9 @@ function TreeEntry({
 }
 
 export function FileTree({ tree, activePath, disabled, choose, open }: FileTreeProps) {
-  const folder = tree.folder;
-  const expanded = new Set(folder?.expandedDirectories.map(branchKey));
-
-  function renderBranch(path: string[]) {
-    if (!folder) return null;
+  function renderBranch(folder: RestoredFolder, expanded: ReadonlySet<string>, path: string[]) {
     const folderId = folder.root.folderId;
-    const items = tree.branches[branchKey(path)];
+    const items = tree.branches.get(folderId)?.get(branchKey(path));
     if (!items || items === 'loading')
       return (
         <p className="file-tree__hint" role="status">
@@ -85,10 +81,12 @@ export function FileTree({ tree, activePath, disabled, choose, open }: FileTreeP
                 disabled={disabled}
                 expanded={entry.directory ? opened : undefined}
                 active={entry.displayPath === activePath}
-                stickyDepth={path.length}
-                onClick={() => (entry.directory ? tree.toggle(entry.path) : open(entry))}
+                stickyDepth={path.length + 1}
+                onClick={() =>
+                  entry.directory ? tree.toggle(folder, entry.path) : open(folderId, entry)
+                }
               />
-              {opened && renderBranch(entry.path)}
+              {opened && renderBranch(folder, expanded, entry.path)}
             </li>
           );
         })}
@@ -99,29 +97,53 @@ export function FileTree({ tree, activePath, disabled, choose, open }: FileTreeP
   return (
     <div className="file-tree">
       <div className="file-tree__actions">
-        {folder && <strong title={folder.root.displayPath}>{folder.root.name}</strong>}
         <IconButton icon="folder" label="打开文件夹" disabled={disabled} onClick={choose} />
-        {folder && !folder.issue && (
+        {tree.folders.length > 0 && (
           <>
             <IconButton
               icon="collapse"
               label="折叠所有目录"
-              disabled={disabled || !folder.expandedDirectories.length}
+              disabled={disabled || !tree.folders.some((folder) => folder.expanded)}
               onClick={tree.collapseAll}
             />
-            <Button disabled={disabled} onClick={() => tree.restore(folder)}>
+            <Button disabled={disabled} onClick={() => tree.restore(tree.folders)}>
               刷新
             </Button>
           </>
         )}
       </div>
       <NavigationScroll>
-        {folder?.issue ? (
-          <p className="file-tree__hint" role="status">
-            文件夹不可访问，请重新选择。
-          </p>
-        ) : folder ? (
-          renderBranch([])
+        {tree.folders.length ? (
+          <ul className="file-tree__branch file-tree__roots">
+            {tree.folders.map((folder) => (
+              <li key={folder.root.folderId}>
+                <div className="file-tree__root-row" {...stickyAncestor(0, folder.expanded)}>
+                  <TreeEntry
+                    name={folder.root.name}
+                    displayPath={folder.root.displayPath}
+                    disabled={disabled}
+                    expanded={folder.expanded}
+                    onClick={() => tree.toggle(folder, [])}
+                  />
+                  <IconButton
+                    className="file-tree__remove"
+                    icon="close"
+                    label={`从文件树移除 ${folder.root.name}`}
+                    disabled={disabled}
+                    onClick={() => tree.remove(folder.root.folderId)}
+                  />
+                </div>
+                {folder.expanded &&
+                  (folder.issue ? (
+                    <p className="file-tree__hint" role="status">
+                      文件夹不可访问，请重新选择。
+                    </p>
+                  ) : (
+                    renderBranch(folder, new Set(folder.expandedDirectories.map(branchKey)), [])
+                  ))}
+              </li>
+            ))}
+          </ul>
         ) : (
           <p className="file-tree__hint">未打开文件夹</p>
         )}

@@ -1,4 +1,5 @@
 use std::{
+    collections::HashMap,
     fs,
     path::{Component, Path, PathBuf},
     sync::Mutex,
@@ -20,7 +21,7 @@ pub(crate) struct Folders {
 #[derive(Default)]
 struct FolderState {
     next_id: u64,
-    root: Option<(String, PathBuf)>,
+    roots: HashMap<String, PathBuf>,
 }
 
 impl Folders {
@@ -40,15 +41,13 @@ impl Folders {
             .state
             .lock()
             .map_err(|_| ErrorCode::StorageUnavailable)?;
-        if let Some((id, current)) = &state.root {
-            if current == &path {
-                return Ok(root_info(id.clone(), &path));
-            }
+        if let Some((id, _)) = state.roots.iter().find(|(_, current)| *current == &path) {
+            return Ok(root_info(id.clone(), &path));
         }
         state.next_id += 1;
         let id = state.next_id.to_string();
         let info = root_info(id.clone(), &path);
-        state.root = Some((id, path));
+        state.roots.insert(id, path);
         Ok(info)
     }
 
@@ -56,10 +55,9 @@ impl Folders {
         self.state
             .lock()
             .map_err(|_| ErrorCode::StorageUnavailable)?
-            .root
-            .as_ref()
-            .filter(|(current, _)| current == id)
-            .map(|(_, path)| path.clone())
+            .roots
+            .get(id)
+            .cloned()
             .ok_or(ErrorCode::NotAuthorized)
     }
 
