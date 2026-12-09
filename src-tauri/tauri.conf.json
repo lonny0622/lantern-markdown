@@ -30,6 +30,7 @@
   "bundle": {
     "active": true,
     "category": "Productivity",
+    "macOS": { "minimumSystemVersion": "11.0" },
     "fileAssociations": [
       { "ext": ["md", "markdown", "mdown", "mkd"], "name": "Markdown", "role": "Editor" }
     ],
