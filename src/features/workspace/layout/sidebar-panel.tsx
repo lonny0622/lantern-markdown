@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import {
   useLayoutEffect,
   useRef,
@@ -12,10 +13,10 @@ import { SidebarSeparator } from './sidebar-separator';
 
 import './sidebar.css';
 
-export const SIDEBAR_LABELS: Record<Sidebar, string> = {
-  'file-tree': '文件树',
-  outline: '大纲',
-};
+export const SIDEBAR_LABELS = {
+  'file-tree': 'workspace.fileTree',
+  outline: 'workspace.outline',
+} as const satisfies Record<Sidebar, string>;
 
 interface SidebarPanelProps {
   sidebar: Sidebar;
@@ -38,9 +39,10 @@ export function SidebarPanel({
   trigger,
   children,
 }: SidebarPanelProps) {
+  const { t } = useTranslation();
   const slot = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLElement>(null);
-  const label = SIDEBAR_LABELS[sidebar];
+  const label = t(SIDEBAR_LABELS[sidebar]);
   const panelId = `workspace-${sidebar}`;
   useLayoutEffect(() => {
     const element = panel.current;
@@ -83,13 +85,13 @@ export function SidebarPanel({
         <div className="sidebar__heading">
           <h2>{label}</h2>
         </div>
-        {children ?? <p>打开文档后显示标题索引</p>}
+        {children ?? <p>{t('workspace.outlinePlaceholder')}</p>}
       </aside>
       {visible && (
         <SidebarSeparator
           slot={slot}
           panelId={panelId}
-          label={`调整${label}宽度`}
+          label={t('workspace.resizeSidebar', { sidebar: label })}
           edge={sidebar === 'file-tree' ? 'right' : 'left'}
           size={size}
           onResize={onResize}

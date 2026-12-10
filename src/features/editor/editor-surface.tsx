@@ -1,6 +1,8 @@
+import { useTranslation } from 'react-i18next';
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react';
 
 import type { VisualRecovery } from '../../platform/contract';
+import { refreshEditorLabels } from './localization';
 import type { EditorHeading } from './outline/entries';
 import type {
   EditorMode,
@@ -53,6 +55,7 @@ export function EditorSurface({
   onCompositionChange,
   ref,
 }: EditorSurfaceProps) {
+  const { t, i18n } = useTranslation();
   const host = useRef<HTMLDivElement>(null);
   const container = useRef<HTMLDivElement | null>(null);
   const session = useRef<EditorSession | null>(null);
@@ -113,6 +116,10 @@ export function EditorSurface({
     };
   }, [active]);
 
+  useLayoutEffect(() => {
+    if (container.current) refreshEditorLabels(container.current);
+  }, [i18n.resolvedLanguage]);
+
   function finishComposition() {
     if (session.current?.finishComposition() === false) {
       compositionFrame.current = requestAnimationFrame(finishComposition);
@@ -170,21 +177,21 @@ export function EditorSurface({
       {failed &&
         (visualRecovery ? (
           <div role="alert">
-            <p>此可视草稿无法用当前编辑器打开。恢复记录仍可复制。</p>
+            <p>{t('editor.recoveryUnsupported')}</p>
             <details>
-              <summary>查看恢复记录</summary>
+              <summary>{t('editor.viewRecovery')}</summary>
               <label>
-                进入可视编辑时的 Markdown
+                {t('editor.originalMarkdown')}
                 <textarea readOnly value={markdown} />
               </label>
               <label>
-                可视草稿结构
+                {t('editor.visualDraftStructure')}
                 <textarea readOnly value={visualRecovery.documentJson} />
               </label>
             </details>
           </div>
         ) : (
-          <p role="alert">编辑器未能打开。请重新打开文件。</p>
+          <p role="alert">{t('editor.openFailed')}</p>
         ))}
       <div ref={host} />
     </div>

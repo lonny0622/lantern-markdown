@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { NavigationScroll, stickyAncestor } from '../../../ui/navigation';
 import { Button, IconButton } from '../../../ui/primitives';
 import type { OutlineEntry } from './entries';
@@ -25,6 +26,7 @@ export function OutlinePanel({
   collapseAll,
   onNavigate,
 }: OutlinePanelProps) {
+  const { t } = useTranslation();
   function renderEntries(items: OutlineEntry[], depth = 0) {
     return (
       <ul className="document-outline__list">
@@ -39,7 +41,9 @@ export function OutlinePanel({
                 {entry.children.length > 0 && (
                   <IconButton
                     className="document-outline__disclosure"
-                    label={`${expanded ? '收起' : '展开'} ${entry.title}`}
+                    label={t(expanded ? 'editor.collapseHeading' : 'editor.expandHeading', {
+                      title: entry.title,
+                    })}
                     icon={expanded ? 'chevron-down' : 'chevron-right'}
                     aria-expanded={expanded}
                     onClick={() => onToggle(entry.id)}
@@ -64,15 +68,15 @@ export function OutlinePanel({
   }
 
   return entries.length ? (
-    <nav className="document-outline" aria-label="文档标题">
+    <nav className="document-outline" aria-label={t('editor.headings')}>
       {entries.some((entry) => entry.children.length > 0) && (
         <div className="document-outline__actions">
-          <IconButton icon="collapse" label="折叠所有标题" onClick={collapseAll} />
+          <IconButton icon="collapse" label={t('editor.collapseHeadings')} onClick={collapseAll} />
         </div>
       )}
       <NavigationScroll edge="left">{renderEntries(entries)}</NavigationScroll>
     </nav>
   ) : (
-    <p>{loading ? '正在读取标题…' : '当前文档没有标题'}</p>
+    <p>{loading ? t('editor.loadingHeadings') : t('editor.noHeadings')}</p>
   );
 }

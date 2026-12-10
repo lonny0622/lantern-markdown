@@ -17,7 +17,7 @@ npm ci
 npm run tauri -- dev
 ```
 
-`npm run dev`可在浏览器预览空工作区。桌面版外观存入 `com.lantern.markdown.dev` 的独立配置目录。
+`npm run dev` 可在浏览器预览工作区。在「设置 → 外观 → 界面语言」可切换简体中文和 English。桌面版外观和界面语言存入 `com.lantern.markdown.dev` 的独立配置目录。
 
 ## 检查与打包
 

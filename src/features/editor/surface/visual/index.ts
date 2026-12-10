@@ -1,3 +1,4 @@
+import { i18n } from '../../../../i18n';
 import {
   Editor,
   commandsCtx,
@@ -71,6 +72,10 @@ export async function createVisualEditor(
   const { bom, body, lineSeparator } = splitMarkdown(initial.markdown);
   let compositionBaseline: EditorState | undefined;
   const isComposing = () => compositionBaseline !== undefined;
+  const visualAttributes = () => ({
+    'aria-label': i18n.t('editor.markdownFormatted'),
+    spellcheck: 'false',
+  });
   const edits: { tracker?: ReturnType<typeof trackCommittedEdits<ProseNode>> } = {};
   const editor = Editor.make()
     .config((ctx) => {
@@ -79,7 +84,7 @@ export async function createVisualEditor(
       ctx.set(preserveSourceCtx, true);
       ctx.update(editorViewOptionsCtx, (options) => ({
         ...options,
-        attributes: { 'aria-label': 'Markdown 可视编辑', spellcheck: 'false' },
+        attributes: visualAttributes(),
         nodeViews: {
           ...options.nodeViews,
           code_block: codeBlockView(isComposing, copyText),
@@ -132,6 +137,9 @@ export async function createVisualEditor(
     }
   }
   const tracker = trackCommittedEdits(view.state.doc, onEdit);
+  const updateLanguage = () => view.setProps({ attributes: visualAttributes() });
+  updateLanguage();
+  i18n.on('languageChanged', updateLanguage);
   edits.tracker = tracker;
   const parse = editor.ctx.get(sourceParserCtx);
   function lfOffset(markdown: string, offset: number): number {
@@ -310,6 +318,7 @@ export async function createVisualEditor(
       return true;
     },
     destroy: async () => {
+      i18n.off('languageChanged', updateLanguage);
       await editor.destroy();
     },
   };

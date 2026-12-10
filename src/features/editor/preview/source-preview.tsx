@@ -1,5 +1,7 @@
+import { useTranslation } from 'react-i18next';
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 
+import { refreshEditorLabels } from '../localization';
 import type { PreviewBlock } from './blocks';
 import { createPreview } from './mount';
 
@@ -10,6 +12,7 @@ interface SourcePreviewProps {
 }
 
 function PreviewCard({ block, composing }: { block: PreviewBlock; composing: boolean }) {
+  const { t, i18n } = useTranslation();
   const target = useRef<HTMLDivElement>(null);
   const composition = useRef(composing);
   useLayoutEffect(() => {
@@ -25,11 +28,17 @@ function PreviewCard({ block, composing }: { block: PreviewBlock; composing: boo
     return () => preview.destroy();
   }, [block.kind, block.source]);
 
+  useLayoutEffect(() => {
+    if (target.current) refreshEditorLabels(target.current);
+  }, [i18n.resolvedLanguage]);
+
   return (
     <article className="preview-deck__block">
       <div className="preview-surface" ref={target} />
       <details>
-        <summary>{block.kind === 'mermaid' ? 'Mermaid 源码' : 'HTML 源码'}</summary>
+        <summary>
+          {block.kind === 'mermaid' ? t('editor.mermaidSource') : t('editor.htmlSource')}
+        </summary>
         <pre>{block.source}</pre>
       </details>
     </article>
@@ -39,6 +48,7 @@ function PreviewCard({ block, composing }: { block: PreviewBlock; composing: boo
 const PREVIEW_PARSE_DELAY_MS = 180;
 
 export function SourcePreview({ revision, composing, readMarkdown }: SourcePreviewProps) {
+  const { t } = useTranslation();
   const [blocks, setBlocks] = useState<PreviewBlock[] | null>(null);
   const readLatest = useEffectEvent(readMarkdown);
   useEffect(() => {
@@ -62,10 +72,10 @@ export function SourcePreview({ revision, composing, readMarkdown }: SourcePrevi
   }, [revision, composing]);
 
   return (
-    <section className="preview-deck" aria-label="图表和 HTML 预览">
-      <h2>图表和 HTML 预览</h2>
-      {blocks === null && <p>正在读取图表与 HTML…</p>}
-      {blocks?.length === 0 && <p>当前文档没有可预览的图表或 HTML。</p>}
+    <section className="preview-deck" aria-label={t('editor.previewTitle')}>
+      <h2>{t('editor.previewTitle')}</h2>
+      {blocks === null && <p>{t('editor.previewLoading')}</p>}
+      {blocks?.length === 0 && <p>{t('editor.previewEmpty')}</p>}
       {blocks?.map((block) => (
         <PreviewCard key={`${block.kind}:${block.offset}`} block={block} composing={composing} />
       ))}

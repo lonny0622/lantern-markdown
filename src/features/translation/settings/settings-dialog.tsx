@@ -1,5 +1,7 @@
+import { useTranslation } from 'react-i18next';
 import { useRef, useState, type FormEvent } from 'react';
 
+import { message, renderMessage, type UiMessage } from '../../../i18n';
 import {
   toDesktopError,
   type DesktopError,
@@ -9,8 +11,8 @@ import {
   type TranslationSettingsInput,
 } from '../../../platform/contract';
 import { Button, Notice, TextInput } from '../../../ui/primitives';
-import { LanguageSelect } from './language-select';
-import { describeTranslationError } from './messages';
+import { DEFAULT_TARGET_LANGUAGE, LanguageSelect } from './language-select';
+import { translationErrorMessage } from './messages';
 
 import './settings.css';
 
@@ -31,13 +33,14 @@ export function TranslationSettingsPanel({
   onSave,
   onBusyChange,
 }: Props) {
+  const { t } = useTranslation();
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<{ text: string; error?: boolean } | null>(null);
+  const [notice, setNotice] = useState<{ text: UiMessage; error?: boolean } | null>(null);
   const [clearKey, setClearKey] = useState(false);
   const [config, setConfig] = useState<TranslationConfig>(() => ({
     baseUrl: settings?.baseUrl ?? '',
     model: settings?.model ?? '',
-    targetLanguage: settings?.targetLanguage ?? '简体中文',
+    targetLanguage: settings?.targetLanguage ?? DEFAULT_TARGET_LANGUAGE,
   }));
   const keyField = useRef<HTMLInputElement>(null);
 
@@ -64,7 +67,7 @@ export function TranslationSettingsPanel({
     try {
       if (testing) {
         const result = await gateway.testSettings(input);
-        setNotice({ text: `连接成功 · ${result.sample}` });
+        setNotice({ text: message('translation.testSucceeded', { sample: result.sample }) });
       } else {
         const saved = await gateway.saveSettings(input);
         if (keyField.current) keyField.current.value = '';
@@ -72,10 +75,10 @@ export function TranslationSettingsPanel({
         const { baseUrl, model, targetLanguage } = saved;
         setConfig({ baseUrl, model, targetLanguage });
         onSave(saved);
-        setNotice({ text: '翻译设置已保存。' });
+        setNotice({ text: message('translation.settingsSaved') });
       }
     } catch (reason) {
-      setNotice({ text: describeTranslationError(toDesktopError(reason)), error: true });
+      setNotice({ text: translationErrorMessage(toDesktopError(reason)), error: true });
     } finally {
       setBusy(false);
       onBusyChange(false);
@@ -84,17 +87,19 @@ export function TranslationSettingsPanel({
 
   return (
     <div className="translation-settings">
-      <p>开启段落双语后，当前文档的可翻译段落会发送至所配置的接口。测试连接使用固定样例。</p>
+      <p>{t('translation.settingsHint')}</p>
       {!settings ? (
         <Notice kind={error ? 'error' : 'info'}>
-          {error ? describeTranslationError(error) : '正在读取翻译设置…'}
-          {error && <Button onClick={retry}>重试</Button>}
+          {error
+            ? renderMessage(t, translationErrorMessage(error))
+            : t('translation.settingsLoading')}
+          {error && <Button onClick={retry}>{t('common.retry')}</Button>}
         </Notice>
       ) : (
         <form onSubmit={(event) => void submit(event)}>
           <fieldset disabled={busy}>
             <label className="translation-settings__endpoint">
-              <span>接口地址</span>
+              <span>{t('translation.endpoint')}</span>
               <TextInput
                 name="baseUrl"
                 required
@@ -104,7 +109,7 @@ export function TranslationSettingsPanel({
               />
             </label>
             <label>
-              <span>模型</span>
+              <span>{t('translation.model')}</span>
               <TextInput
                 name="model"
                 required
@@ -124,9 +129,13 @@ export function TranslationSettingsPanel({
                 type="password"
                 autoComplete="new-password"
                 disabled={clearKey}
-                placeholder={settings.hasCredential ? '已关联钥匙串 · 留空保留' : '存入系统钥匙串'}
+                placeholder={
+                  settings.hasCredential
+                    ? t('translation.keepCredential')
+                    : t('translation.storeCredential')
+                }
               />
-              <small>API Key 存于系统钥匙串。更换接口地址后需重新关联。</small>
+              <small>{t('translation.credentialHint')}</small>
             </label>
             {settings.hasCredential && (
               <label className="translation-settings__checkbox">
@@ -135,25 +144,27 @@ export function TranslationSettingsPanel({
                   checked={clearKey}
                   onChange={(event) => setClearKey(event.currentTarget.checked)}
                 />
-                <span>移除已保存的 API Key</span>
+                <span>{t('translation.removeCredential')}</span>
               </label>
             )}
           </fieldset>
           {settings.credentialCleanupPending && (
-            <Notice kind="error">有旧凭据等待清理。保存设置会重试。</Notice>
+            <Notice kind="error">{t('translation.credentialCleanupPending')}</Notice>
           )}
           <div className="translation-settings__actions">
             <Button type="submit" value="test" disabled={busy}>
-              测试连接
+              {t('translation.testConnection')}
             </Button>
             <Button type="submit" value="save" variant="primary" disabled={busy}>
-              保存设置
+              {t('translation.saveSettings')}
             </Button>
           </div>
         </form>
       )}
       <div aria-live="polite">
-        {notice && <Notice kind={notice.error ? 'error' : 'info'}>{notice.text}</Notice>}
+        {notice && (
+          <Notice kind={notice.error ? 'error' : 'info'}>{renderMessage(t, notice.text)}</Notice>
+        )}
       </div>
     </div>
   );

@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import type { KeyboardEvent } from 'react';
 
 import { Button, Disclosure, Icon, IconButton } from '../../../ui/primitives';
@@ -28,6 +29,7 @@ export function DocumentTabs({
   close,
   create,
 }: DocumentTabsProps) {
+  const { t } = useTranslation();
   function select(tabId: string) {
     const button = document.getElementById(`tab-${tabId}`);
     activate(tabId);
@@ -54,7 +56,12 @@ export function DocumentTabs({
   if (!tabs.length) return null;
   return (
     <div className="tab-strip">
-      <div role="tablist" aria-label="打开的文档" className="document-tabs" onKeyDown={navigate}>
+      <div
+        role="tablist"
+        aria-label={t('workspace.tabs')}
+        className="document-tabs"
+        onKeyDown={navigate}
+      >
         {tabs.map((tab) => {
           const active = tab.tabId === activeTabId;
           return (
@@ -65,7 +72,7 @@ export function DocumentTabs({
                 className="document-tabs__tab"
                 aria-selected={active}
                 aria-controls={active ? 'active-document' : undefined}
-                aria-label={tab.dirty ? `${tab.title}，未保存` : tab.title}
+                aria-label={tab.dirty ? t('workspace.unsavedTab', { title: tab.title }) : tab.title}
                 title={tab.displayPath ?? tab.title}
                 tabIndex={active ? 0 : -1}
                 disabled={disabled}
@@ -79,16 +86,16 @@ export function DocumentTabs({
                 className="document-tabs__close"
                 disabled={disabled}
                 icon="close"
-                label={`关闭 ${tab.title}`}
+                label={t('common.closeNamed', { name: tab.title })}
                 onClick={() => close(tab.tabId)}
               />
             </div>
           );
         })}
       </div>
-      <div className="tab-strip__actions" role="group" aria-label="标签操作">
+      <div className="tab-strip__actions" role="group" aria-label={t('workspace.tabActions')}>
         {tabs.length > 1 && (
-          <Disclosure icon="chevron-down" label="查看所有标签">
+          <Disclosure icon="chevron-down" label={t('workspace.allTabs')}>
             {(dismiss) =>
               tabs.map((tab) => (
                 <Button
@@ -101,13 +108,18 @@ export function DocumentTabs({
                   }}
                 >
                   {tab.title}
-                  {tab.dirty ? ' · 未保存' : ''}
+                  {tab.dirty ? t('workspace.unsavedSuffix') : ''}
                 </Button>
               ))
             }
           </Disclosure>
         )}
-        <IconButton icon="plus" label="新建文档" disabled={disabled} onClick={create} />
+        <IconButton
+          icon="plus"
+          label={t('common.newDocument')}
+          disabled={disabled}
+          onClick={create}
+        />
       </div>
     </div>
   );

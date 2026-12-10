@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 
 import { Button, Icon } from '../../../ui/primitives';
@@ -19,6 +20,7 @@ export function TranslationProgress({
   onStop(): void;
   onRetry(): void;
 }) {
+  const { t } = useTranslation();
   const translated = status.translations.length;
   const failed = status.failedParagraphs.length;
   const total = translated + failed + status.pending;
@@ -30,12 +32,14 @@ export function TranslationProgress({
       <div className="translation-progress">
         <output
           className="translation-progress__count"
-          aria-label={`已翻译 ${translated}/${total} 段`}
+          aria-label={t('translation.translatedProgress', { done: translated, total: total })}
           aria-live="polite"
         >
           <progress max={total} value={translated} aria-hidden="true" />
           <span>
-            <span className="translation-progress__caption">已翻译 </span>
+            <span className="translation-progress__caption">
+              {t('translation.translatedCaption')}{' '}
+            </span>
             {translated}/{total}
           </span>
         </output>
@@ -43,9 +47,9 @@ export function TranslationProgress({
           className="translation-progress__stop"
           disabled={disabled}
           onClick={onStop}
-          aria-label="停止翻译"
+          aria-label={t('translation.stopLabel')}
         >
-          停止
+          {t('translation.stop')}
         </Button>
       </div>
     );
@@ -56,14 +60,14 @@ export function TranslationProgress({
     <Button
       className="translation-progress__retry"
       disabled={disabled || !canRetry}
-      title={canRetry ? '重试所有失败段落' : '服务限制了重试频率，请稍候'}
-      aria-label={`${failed} 段失败，全部重试`}
+      title={canRetry ? t('translation.retryAll') : t('translation.waitRateLimit')}
+      aria-label={t('translation.failedRetry', { failed: failed })}
       onClick={onRetry}
     >
       <Icon name="warning" />
       <span>
         {failed}
-        <span className="translation-progress__caption"> 段失败 · 全部重试</span>
+        <span className="translation-progress__caption"> {t('translation.retryCaption')}</span>
       </span>
     </Button>
   );
@@ -91,6 +95,7 @@ export function TranslationDetails({
   onResume(): void;
   onTurnOff(): void;
 }) {
+  const { t } = useTranslation();
   const panel = useRef<HTMLElement>(null);
 
   useLayoutEffect(() => {
@@ -133,7 +138,7 @@ export function TranslationDetails({
   const failed = status.failedParagraphs.length;
   const total = translated + status.pending + failed;
   const complete = !status.stopped && !status.pending && !failed;
-  const heading = status.stopped ? '翻译已停止' : '双语阅读';
+  const heading = status.stopped ? t('translation.stopped') : t('translation.reading');
   return (
     <section
       ref={panel}
@@ -153,21 +158,21 @@ export function TranslationDetails({
       </div>
       <p>
         {total === 0 && !status.tooLong
-          ? '当前没有可翻译段落。'
-          : `使用 ${model} 翻译为${language}。译文不会写入文件或加入撤销历史。`}
-        {status.tooLong > 0 && ` ${status.tooLong} 段超出长度限制。`}
+          ? t('translation.nothingToTranslate')
+          : t('translation.details', { model: model, language: language })}
+        {status.tooLong > 0 && <> {t('translation.tooLong', { total: status.tooLong })}</>}
       </p>
       <div className="translation-details__actions">
         <Button className="translation-details__settings" onClick={onSettings}>
-          翻译设置…
+          {t('translation.settings')}
         </Button>
         {status.stopped && (
           <Button variant="primary" onClick={onResume} disabled={disabled}>
-            继续翻译
+            {t('translation.resume')}
           </Button>
         )}
         <Button variant="outline" onClick={onTurnOff} disabled={disabled}>
-          关闭此文档的双语
+          {t('translation.disableForDocument')}
         </Button>
       </div>
     </section>
@@ -175,15 +180,16 @@ export function TranslationDetails({
 }
 
 export function TranslationFootnote({ status, language }: StatusProps & { language: string }) {
+  const { t } = useTranslation();
   const translated = status.translations.length;
   const failed = status.failedParagraphs.length;
   const message = status.stopped
-    ? '翻译已停止'
+    ? t('translation.stopped')
     : status.pending
-      ? '正在翻译'
+      ? t('translation.translating')
       : failed
-        ? `已翻译 ${translated}/${translated + failed}`
-        : '双语';
+        ? t('translation.translatedSummary', { done: translated, total: translated + failed })
+        : t('translation.bilingual');
   const label = `${message} · ${language}`;
   return (
     <span className="translation-footnote" title={label}>

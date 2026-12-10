@@ -3,6 +3,7 @@ import { Plugin, PluginKey } from '@milkdown/kit/prose/state';
 import { Decoration, DecorationSet, type EditorView } from '@milkdown/kit/prose/view';
 import { $prose } from '@milkdown/kit/utils';
 
+import { labelEditorElement } from '../../localization';
 import type { ParagraphTranslation, TranslationParagraph } from '../contracts';
 
 import './translation.css';
@@ -70,7 +71,10 @@ function renderTranslation(paragraph: ParagraphTranslation): HTMLElement {
 
   element.classList.add(`editor-paragraph-translation--${paragraph.status}`);
   if (paragraph.status === 'pending') {
-    element.textContent = paragraph.retrying ? '正在重试…' : '等待翻译…';
+    labelEditorElement(
+      element,
+      paragraph.retrying ? 'translation.retrying' : 'translation.waiting',
+    );
     if (paragraph.retrying) element.classList.add('editor-paragraph-translation--retrying');
     return element;
   }
@@ -84,8 +88,8 @@ function renderTranslation(paragraph: ParagraphTranslation): HTMLElement {
   const retry = document.createElement('button');
   retry.type = 'button';
   retry.className = 'button button--outline';
-  retry.textContent = '重试';
-  retry.setAttribute('aria-label', '重试此段翻译');
+  labelEditorElement(retry, 'common.retry');
+  labelEditorElement(retry, 'translation.retryParagraph', 'aria-label');
   retry.disabled = !paragraph.retry;
   if (paragraph.retry) retry.addEventListener('click', paragraph.retry);
   element.append(badge, message, retry);

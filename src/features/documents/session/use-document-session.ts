@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 
+import { i18n, message, type UiMessage } from '../../../i18n';
 import {
   toDesktopError,
   type DocumentFiles,
@@ -11,12 +12,14 @@ import {
   type WorkspaceRestoration,
   type WorkspaceDraftContent,
 } from '../../../platform/contract';
-import { describeDocumentError } from './errors';
+import { documentErrorMessage } from './errors';
 import {
+  displayDocumentTitle,
   documentName,
   fromFile,
   fromRestored,
   isDirty,
+  suggestedDocumentTitle,
   type DocumentState,
   type DocumentTab,
   type TabBookmark,
@@ -48,7 +51,7 @@ export function useDocumentSession(files: DocumentFiles) {
   const current = useRef<DocumentState>({ tabs: [], activeTabId: null, pendingTabId: null });
   const [state, setState] = useState(current.current);
   const bookmarks = useRef(new Map<string, TabBookmark>());
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<UiMessage | null>(null);
   const [busy, setBusy] = useState(false);
   const operation = useRef(false);
 
@@ -110,7 +113,10 @@ export function useDocumentSession(files: DocumentFiles) {
   function addFiles(batch: OpenBatch) {
     if (batch.failures.length) {
       const first = batch.failures[0]!;
-      setNotice(`${documentName(first.displayPath)} · ${describeDocumentError(first.error.code)}`);
+      setNotice({
+        ...documentErrorMessage(first.error.code),
+        subject: documentName(first.displayPath),
+      });
     }
     if (!batch.files.length) return;
     let limitReached = false;
@@ -135,17 +141,18 @@ export function useDocumentSession(files: DocumentFiles) {
       }
       return first ? selectTab({ ...present, tabs }, first) : present;
     });
-    if (limitReached) setNotice(`最多打开 ${MAX_WORKSPACE_TABS} 个标签，请先关闭部分文件。`);
+    if (limitReached) setNotice(message('documents.tabLimit', { limit: MAX_WORKSPACE_TABS }));
   }
 
   function addUntitled() {
     if (current.current.tabs.length >= MAX_WORKSPACE_TABS) {
-      setNotice(`最多打开 ${MAX_WORKSPACE_TABS} 个标签，请先关闭部分文件。`);
+      setNotice(message('documents.tabLimit', { limit: MAX_WORKSPACE_TABS }));
       return false;
     }
-    const titles = new Set(current.current.tabs.map((tab) => tab.title));
-    let title = '未命名';
-    for (let number = 2; titles.has(title); number++) title = `未命名 ${number}`;
+    const titles = new Set(current.current.tabs.map((tab) => displayDocumentTitle(tab, i18n.t)));
+    let title = i18n.t('documents.untitled');
+    for (let number = 2; titles.has(title); number++)
+      title = i18n.t('documents.numberedUntitled', { number });
     const tab = fromRestored({
       tabId: crypto.randomUUID(),
       title,
@@ -191,7 +198,7 @@ export function useDocumentSession(files: DocumentFiles) {
     try {
       return await action();
     } catch (error) {
-      setNotice(describeDocumentError(toDesktopError(error).code));
+      setNotice(documentErrorMessage(toDesktopError(error).code));
       return undefined;
     } finally {
       operation.current = false;
@@ -211,13 +218,13 @@ export function useDocumentSession(files: DocumentFiles) {
       !tab.fileId &&
       current.current.tabs.filter((item) => item.fileId).length >= MAX_WORKSPACE_TABS
     ) {
-      setNotice('已达到文件标签上限。请先关闭一个文件标签，再另存恢复草稿。');
+      setNotice(message('documents.recoveryTabLimit'));
       return false;
     }
     const result = await run(async () => {
       const revision = tab.revision;
       if (saveAs || !tab.fileId || !tab.version) {
-        const name = tab.title.replace(/[/\\]/g, '').replace(/（恢复草稿）$/, '');
+        const name = suggestedDocumentTitle(tab, i18n.t).replace(/[/\\]/g, '');
         if (replaceToken !== undefined) {
           const receipt = await files.replaceFile({
             token: replaceToken,
@@ -230,7 +237,7 @@ export function useDocumentSession(files: DocumentFiles) {
         const outcome = await files.saveAs({
           suggestedName: /\.(md|markdown|mdown|mkd|txt)$/i.test(name)
             ? name
-            : `${name || '无标题'}.md`,
+            : `${name || i18n.t('documents.untitled')}.md`,
           openFileIds: current.current.tabs.flatMap((item) => (item.fileId ? [item.fileId] : [])),
           markdown,
           editRevision: revision,
@@ -265,7 +272,7 @@ export function useDocumentSession(files: DocumentFiles) {
           });
         }
         updateTab(tabId, (current) => ({ ...current, version: written.version }));
-        setNotice('磁盘上的内容与本次保存一致。请再次保存以确认同步，当前草稿仍保留。');
+        setNotice(message('documents.saveNeedsConfirmation'));
         return false;
       }
       return true;

@@ -1,4 +1,5 @@
 mod lifecycle;
+mod locale;
 mod menu;
 mod settings;
 
@@ -22,13 +23,13 @@ const WORKSPACE_STARTUP_TIMEOUT: Duration = Duration::from_secs(4);
 
 pub(crate) fn run() -> tauri::Result<()> {
     let app = tauri::Builder::default()
-        .menu(menu::build)
         .on_menu_event(menu::dispatch)
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .setup(|app| {
             let config = app.path().app_config_dir()?;
             let preferences = Arc::new(PreferencesStore::new(config.join("preferences.json")));
+            locale::prepare(app.handle(), &preferences)?;
             app.manage(TranslationService::new(
                 Arc::clone(&preferences),
                 &app.config().identifier,
@@ -60,6 +61,8 @@ pub(crate) fn run() -> tauri::Result<()> {
         .invoke_handler(tauri::generate_handler![
             commands::get_theme,
             commands::set_theme,
+            commands::get_locale,
+            locale::set_locale,
             commands::show_workspace,
             settings::open_settings,
             settings::read_settings_page,

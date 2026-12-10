@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next';
+import { displayDocumentTitle } from '../../features/documents';
 import { Button, useModalDialog } from '../../ui/primitives';
 import type { DecisionResult, DocumentDecision } from '../commands/use-document-actions';
 
@@ -8,13 +10,13 @@ interface DocumentDecisionProps {
 }
 
 const TITLES = {
-  'close-tab': '保存修改后关闭？',
-  'close-workspace': '仍要关闭工作区？',
-  'disk-conflict': '核对磁盘版本',
-  replace: '替换现有文件？',
-  review: '核对保存版本',
-  'recover-source': '取回 Markdown 源码',
-};
+  'close-tab': 'documents.closeTabPrompt',
+  'close-workspace': 'documents.closeWorkspacePrompt',
+  'disk-conflict': 'documents.reviewDisk',
+  replace: 'documents.replacePrompt',
+  review: 'documents.reviewSave',
+  'recover-source': 'documents.recoverSource',
+} as const;
 
 function decisionResult(value: string | undefined): DecisionResult {
   if (value === 'confirm' || value === 'discard' || value === 'save') return value;
@@ -22,6 +24,7 @@ function decisionResult(value: string | undefined): DecisionResult {
 }
 
 export function DocumentDecisionDialog({ decision, canSaveTab, onClose }: DocumentDecisionProps) {
+  const { t } = useTranslation();
   const modal = useModalDialog(decision);
 
   const disk = decision?.type === 'disk-conflict' || decision?.type === 'replace';
@@ -34,26 +37,26 @@ export function DocumentDecisionDialog({ decision, canSaveTab, onClose }: Docume
       aria-labelledby="document-decision-title"
       onClose={(event) => onClose(decisionResult(event.currentTarget.returnValue))}
     >
-      <h2 id="document-decision-title">{decision ? TITLES[decision.type] : ''}</h2>
-      {decision?.type === 'close-tab' && <p>「{decision.title}」有未保存的修改。</p>}
-      {decision?.type === 'close-workspace' && (
-        <p>有修改尚未写入恢复点。继续关闭可能丢失这些修改。</p>
+      <h2 id="document-decision-title">{decision ? t(TITLES[decision.type]) : ''}</h2>
+      {decision?.type === 'close-tab' && (
+        <p>{t('documents.unsavedChanges', { title: displayDocumentTitle(decision, t) })}</p>
       )}
+      {decision?.type === 'close-workspace' && <p>{t('documents.closeWorkspaceWarning')}</p>}
       {review && (
         <>
           <p>
             {decision.type === 'review'
-              ? '转换可能影响本次编辑范围之外的 Markdown 格式。请核对后再保存。'
+              ? t('documents.conversionReview')
               : decision.type === 'disk-conflict'
-                ? '重新载入会替换此标签的本地修改。需要保留修改时可取消并另存为。'
+                ? t('documents.reloadWarning')
                 : decision.type === 'replace'
-                  ? `请核对要替换的文件：${decision.file.displayPath}`
-                  : '当前内容无法可靠转换，仍保留在编辑器中。可复制源码以便核对。'}
+                  ? t('documents.replacePath', { path: decision.file.displayPath })
+                  : t('documents.conversionRecovery')}
           </p>
           <div className="document-decision__sources">
             {(disk || decision.original !== null) && (
               <label>
-                {disk ? '磁盘上的源码' : '最近保存的源码'}
+                {disk ? t('documents.diskSource') : t('documents.savedSource')}
                 <textarea
                   readOnly
                   value={disk ? decision.file.markdown : (decision.original ?? '')}
@@ -61,7 +64,9 @@ export function DocumentDecisionDialog({ decision, canSaveTab, onClose }: Docume
               </label>
             )}
             <label>
-              {decision.type === 'recover-source' ? '转换出的源码' : '当前修改'}
+              {decision.type === 'recover-source'
+                ? t('documents.convertedSource')
+                : t('documents.currentEdits')}
               <textarea readOnly value={decision.candidate} />
             </label>
           </div>
@@ -69,7 +74,7 @@ export function DocumentDecisionDialog({ decision, canSaveTab, onClose }: Docume
       )}
       <form method="dialog" className="document-decision__actions">
         <Button variant="outline" autoFocus type="submit" value="cancel">
-          {decision?.type === 'recover-source' ? '返回编辑' : '取消'}
+          {decision?.type === 'recover-source' ? t('documents.backToEditing') : t('common.cancel')}
         </Button>
         {decision?.type === 'close-tab' && (
           <Button
@@ -78,32 +83,32 @@ export function DocumentDecisionDialog({ decision, canSaveTab, onClose }: Docume
             type="submit"
             value="discard"
           >
-            不保存
+            {t('documents.discard')}
           </Button>
         )}
         {decision?.type === 'close-tab' && (
           <Button type="submit" value="save" variant="primary" disabled={!canSaveTab}>
-            保存
+            {t('common.save')}
           </Button>
         )}
         {decision?.type === 'review' && (
           <Button type="submit" value="confirm" variant="primary">
-            保存此版本
+            {t('documents.saveVersion')}
           </Button>
         )}
         {decision?.type === 'disk-conflict' && (
           <Button type="submit" value="confirm">
-            重新载入磁盘版本
+            {t('documents.reloadDisk')}
           </Button>
         )}
         {decision?.type === 'replace' && (
           <Button type="submit" value="confirm">
-            替换文件
+            {t('documents.replaceFile')}
           </Button>
         )}
         {decision?.type === 'close-workspace' && (
           <Button type="submit" value="confirm">
-            仍要关闭
+            {t('documents.closeAnyway')}
           </Button>
         )}
       </form>

@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import {
   useCallback,
   useEffect,
@@ -8,7 +9,13 @@ import {
   useState,
 } from 'react';
 
-import { describeDocumentError, isDirty, useDocumentSession } from '../../features/documents';
+import { message, renderMessage } from '../../i18n';
+import {
+  displayDocumentTitle,
+  documentErrorMessage,
+  isDirty,
+  useDocumentSession,
+} from '../../features/documents';
 import {
   OutlinePanel,
   SourcePreview,
@@ -18,6 +25,7 @@ import {
   type EditorSurfaceHandle,
 } from '../../features/editor';
 import {
+  displayTranslationLanguage,
   TranslationConsentDialog,
   TranslationDetails,
   TranslationFootnote,
@@ -51,6 +59,7 @@ import type { Appearance } from '../appearance';
 import { useDocumentActions } from '../commands/use-document-actions';
 import { useDocumentLinks } from '../commands/use-document-links';
 import { useTranslationWorkspace } from '../commands/use-translation-workspace';
+import type { Localization } from '../localization';
 import { LocalSettings } from '../settings';
 import { DocumentControls } from './document-controls';
 import { DocumentDecisionDialog } from './document-decision';
@@ -63,6 +72,7 @@ import './dialogs.css';
 
 interface WorkspaceProps {
   appearance: Appearance;
+  localization: Localization;
   files: DocumentFiles;
   copyText: DesktopHost['copyText'];
   translationGateway: TranslationGateway | null;
@@ -74,6 +84,7 @@ interface WorkspaceProps {
 
 export function Workspace({
   appearance,
+  localization,
   files,
   copyText,
   translationGateway,
@@ -82,6 +93,7 @@ export function Workspace({
   titleBarOverlay,
   browserPreview,
 }: WorkspaceProps) {
+  const { t, i18n } = useTranslation();
   const documents = useDocumentSession(files);
   const editorScrollbar = useAutoHideScrollbar();
   const { document, state, restore, setMode, setNotice } = documents;
@@ -129,10 +141,11 @@ export function Workspace({
   const compositionChanged = useCallback(
     (active: boolean) => {
       appearance.setComposing(active);
+      localization.setComposing(active);
       if (active) deferPresentation();
       setComposing(active);
     },
-    [appearance, deferPresentation],
+    [appearance, deferPresentation, localization],
   );
 
   const register = useCallback((tabId: string, editor: EditorSurfaceHandle | null) => {
@@ -165,7 +178,7 @@ export function Workspace({
   function finishClose() {
     void files
       .finishClose()
-      .catch((error) => setNotice(describeDocumentError(toDesktopError(error).code)));
+      .catch((error) => setNotice(documentErrorMessage(toDesktopError(error).code)));
   }
 
   const actions = useDocumentActions({
@@ -215,7 +228,7 @@ export function Workspace({
   function handleClose() {
     if (closing.current) return;
     if (actions.blocked) {
-      setNotice('请先完成正在进行的输入或文件操作，再关闭窗口。');
+      setNotice(message('workspace.finishBeforeClose'));
       return;
     }
     closing.current = true;
@@ -226,7 +239,7 @@ export function Workspace({
       closing.current = false;
       const latest = documents.getState();
       if (latest !== before) {
-        setNotice('关闭前工作区发生变化，请再次关闭窗口。');
+        setNotice(message('workspace.changedBeforeClose'));
       } else if (recoverable && stored) {
         finishClose();
       } else {
@@ -386,7 +399,7 @@ export function Workspace({
     if (!batch) return;
     if (batch.failures[0]) {
       const failure = batch.failures[0];
-      setNotice(`${failure.displayPath} · ${describeDocumentError(failure.error.code)}`);
+      setNotice({ ...documentErrorMessage(failure.error.code), subject: failure.displayPath });
     }
     if (!batch.folders.length) return;
     tree.add(batch.folders);
@@ -400,7 +413,7 @@ export function Workspace({
       return;
     }
     void settingsWindow.open(page).catch((error) => {
-      setNotice(describeDocumentError(toDesktopError(error).code));
+      setNotice(documentErrorMessage(toDesktopError(error).code));
     });
   }
 
@@ -489,10 +502,13 @@ export function Workspace({
     );
   }
 
-  const openLabel = browserPreview ? '打开样例' : '打开文件';
+  const openLabel = browserPreview ? t('workspace.openSample') : t('common.openFile');
   const saveDisabled = !document?.editorReady || actions.blocked;
   const translationControlsDisabled = saveDisabled || composing;
-  const translationLanguage = translation.settings?.targetLanguage ?? '';
+  const translationLanguage = displayTranslationLanguage(
+    translation.settings?.targetLanguage ?? '',
+    i18n.resolvedLanguage,
+  );
   const translationStatus = translation.current;
   const translationPhase = translationStatus?.stopped
     ? 'stopped'
@@ -512,7 +528,12 @@ export function Workspace({
       : translationPhase === 'complete' || translationPhase === 'stopped');
 
   const folderName = document?.displayPath?.split(/[\\/]/).at(-2);
-  const saveStatus = documents.dirty ? '未保存' : document?.fileId ? '已保存' : '新建文档';
+  const saveStatus = documents.dirty
+    ? t('common.unsaved')
+    : document?.fileId
+      ? t('common.saved')
+      : t('common.newDocument');
+  const documentTitle = document ? displayDocumentTitle(document, t) : t('common.appName');
   const dragRegion = titleBarOverlay ? '' : undefined;
 
   return (
@@ -521,7 +542,7 @@ export function Workspace({
         <IconButton
           ref={fileTreeToggle}
           icon="file-tree"
-          label="文件树"
+          label={t('workspace.fileTree')}
           aria-controls={treeVisible ? 'workspace-file-tree' : undefined}
           aria-expanded={treeVisible}
           onClick={() => sidebars.toggle('file-tree')}
@@ -530,15 +551,15 @@ export function Workspace({
           <span
             className="workspace__filename"
             data-tauri-drag-region={dragRegion}
-            title={document?.displayPath ?? document?.title}
+            title={document?.displayPath ?? documentTitle}
           >
-            {document?.title ?? '灯下 Markdown'}
+            {documentTitle}
           </span>
           {document && (
             <span className="workspace__crumb" data-tauri-drag-region={dragRegion}>
               {document.restored
-                ? '已恢复草稿'
-                : folderName || (!document.fileId ? '未存到磁盘' : '')}
+                ? t('workspace.restoredDraft')
+                : folderName || (!document.fileId ? t('workspace.notOnDisk') : '')}
             </span>
           )}
         </div>
@@ -596,11 +617,11 @@ export function Workspace({
             />
           </div>
         )}
-        <div className="workspace__utilities" role="group" aria-label="工作区操作">
+        <div className="workspace__utilities" role="group" aria-label={t('workspace.actions')}>
           <IconButton
             ref={searchButton}
             icon="search"
-            label="搜索目录"
+            label={t('workspace.search')}
             aria-haspopup="dialog"
             disabled={starting || actions.blocked}
             onClick={() => {
@@ -611,14 +632,14 @@ export function Workspace({
           <IconButton
             ref={outlineToggle}
             icon="outline"
-            label="大纲"
+            label={t('workspace.outline')}
             aria-controls={outlineVisible ? 'workspace-outline' : undefined}
             aria-expanded={outlineVisible}
             onClick={() => sidebars.toggle('outline')}
           />
           <IconButton
             icon="gear"
-            label="设置"
+            label={t('common.settings')}
             onClick={(event) => {
               settingsTrigger.current = event.currentTarget;
               openSettings('appearance');
@@ -630,7 +651,11 @@ export function Workspace({
         <button
           type="button"
           className="workspace__dismiss-overlay"
-          aria-label={visibleOverlay ? `关闭${SIDEBAR_LABELS[visibleOverlay]}` : undefined}
+          aria-label={
+            visibleOverlay
+              ? t('workspace.closeSidebar', { sidebar: t(SIDEBAR_LABELS[visibleOverlay]) })
+              : undefined
+          }
           data-visible={visibleOverlay !== null || undefined}
           aria-hidden={visibleOverlay === null || undefined}
           tabIndex={-1}
@@ -639,10 +664,14 @@ export function Workspace({
           }}
         />
         {renderSidebar('file-tree')}
-        <section className="workspace__center" aria-label="工作区">
+        <section className="workspace__center" aria-label={t('workspace.region')}>
           <div className="workspace__editing" inert={visibleOverlay !== null}>
             <DocumentTabs
-              tabs={state.tabs.map((tab) => ({ ...tab, dirty: isDirty(tab) }))}
+              tabs={state.tabs.map((tab) => ({
+                ...tab,
+                title: displayDocumentTitle(tab, t),
+                dirty: isDirty(tab),
+              }))}
               activeTabId={activeId}
               disabled={actions.blocked}
               activate={actions.activate}
@@ -675,7 +704,7 @@ export function Workspace({
             )}
             <main
               className="workspace__editor auto-scrollbar"
-              aria-label="编辑区"
+              aria-label={t('workspace.editorRegion')}
               aria-busy={state.pendingTabId !== null}
               ref={editorArea}
               {...editorScrollbar}
@@ -689,13 +718,13 @@ export function Workspace({
                 <>
                   {documents.notice && (
                     <Notice kind="error">
-                      {documents.notice}{' '}
+                      {renderMessage(t, documents.notice)}{' '}
                       {document.fileId && (
                         <Button
                           onClick={() => void actions.reviewDisk()}
                           disabled={actions.blocked}
                         >
-                          核对磁盘版本
+                          {t('documents.reviewDisk')}
                         </Button>
                       )}
                     </Notice>
@@ -709,7 +738,9 @@ export function Workspace({
                     inert={state.pendingTabId !== null}
                   >
                     {document.issue && (
-                      <Notice kind="info">{describeDocumentError(document.issue)}</Notice>
+                      <Notice kind="info">
+                        {renderMessage(t, documentErrorMessage(document.issue))}
+                      </Notice>
                     )}
                     {state.tabs
                       .filter((tab) => tab.visited)
@@ -769,7 +800,7 @@ export function Workspace({
                     />
                   )}
                   <span>
-                    {activeMode === 'source' ? 'Markdown 源码' : 'Markdown'}{' '}
+                    {activeMode === 'source' ? t('editor.markdownSource') : 'Markdown'}{' '}
                     <span aria-hidden="true">·</span> UTF-8
                   </span>
                 </div>
@@ -784,6 +815,7 @@ export function Workspace({
           page={localSettings}
           selectPage={setLocalSettings}
           appearance={appearance}
+          localization={localization}
           gateway={translationGateway}
           onClose={() => {
             setLocalSettings(null);
@@ -815,7 +847,7 @@ export function Workspace({
       )}
       {translation.consent && translation.settings && document && (
         <TranslationConsentDialog
-          title={document.title}
+          title={documentTitle}
           wordCount={translation.consent.wordCount}
           destination={translation.settings.baseUrl}
           model={translation.settings.model}

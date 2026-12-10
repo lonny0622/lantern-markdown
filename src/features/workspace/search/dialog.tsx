@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 
 import {
@@ -33,6 +34,7 @@ export function FolderSearchDialog({
   onOpen,
   onClose,
 }: FolderSearchDialogProps) {
+  const { t } = useTranslation();
   const modal = useModalDialog(true);
   const input = useRef<HTMLInputElement>(null);
   const results = useRef<HTMLUListElement>(null);
@@ -91,16 +93,16 @@ export function FolderSearchDialog({
   }
 
   const status = !folders.length
-    ? '先打开要搜索的文件夹。'
+    ? t('workspace.searchNeedsFolder')
     : !query
-      ? '输入文件名或相对路径，搜索已打开的目录。'
+      ? t('workspace.searchHint')
       : !current
-        ? '正在搜索…'
+        ? t('workspace.searching')
         : 'error' in current
-          ? '无法搜索目录。请确认目录仍可访问。'
+          ? t('workspace.searchFailed')
           : hits.length
-            ? `找到 ${hits.length} 个文件`
-            : '未找到匹配的文件。';
+            ? t('workspace.searchMatches', { total: hits.length })
+            : t('workspace.searchEmpty');
 
   return (
     <dialog
@@ -111,9 +113,9 @@ export function FolderSearchDialog({
       onKeyDown={navigate}
     >
       <div className="folder-search__header">
-        <h2 id="folder-search-title">搜索目录</h2>
+        <h2 id="folder-search-title">{t('workspace.search')}</h2>
         <form method="dialog">
-          <Button ref={closeButton} type="submit" aria-label="关闭搜索">
+          <Button ref={closeButton} type="submit" aria-label={t('workspace.closeSearch')}>
             <Icon name="close" />
           </Button>
         </form>
@@ -130,9 +132,9 @@ export function FolderSearchDialog({
           ref={input}
           autoFocus
           type="search"
-          aria-label="文件名或相对路径"
+          aria-label={t('workspace.searchField')}
           aria-controls="folder-search-results"
-          placeholder="搜索文件名或相对路径…"
+          placeholder={t('workspace.searchPlaceholder')}
           value={text}
           maxLength={MAX_QUERY_LENGTH}
           onChange={(event) => {
@@ -145,15 +147,15 @@ export function FolderSearchDialog({
       </form>
       {!folders.length && (
         <Button variant="outline" disabled={disabled} onClick={() => void onChooseFolder()}>
-          打开文件夹…
+          {t('common.openFolderDialog')}
         </Button>
       )}
       <p className="folder-search__status" role="status">
         {status}
-        {result?.truncated && '。结果已达上限，可缩小关键词范围。'}
-        {!!result?.skipped && ' 有些目录无法读取。'}
+        {result?.truncated && t('workspace.searchTruncated')}
+        {!!result?.skipped && <> {t('workspace.searchSkipped')}</>}
       </p>
-      {failedOpening && <p role="alert">无法打开该文件。文件可能已移动或删除。</p>}
+      {failedOpening && <p role="alert">{t('workspace.searchOpenFailed')}</p>}
       <ul id="folder-search-results" className="folder-search__results" ref={results}>
         {hits.map((hit) => {
           const folderName = folders.find((folder) => folder.folderId === hit.folderId)?.name;

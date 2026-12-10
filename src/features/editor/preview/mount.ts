@@ -1,3 +1,4 @@
+import { labelEditorElement } from '../localization';
 import { diagramTheme, onDiagramThemeChange } from './theme';
 
 import './preview.css';
@@ -86,13 +87,15 @@ export function createPreview(host: HTMLElement, options: PreviewOptions) {
       if (typeof rendered === 'string') {
         imageUrl = URL.createObjectURL(new Blob([rendered], { type: 'image/svg+xml' }));
         const image = document.createElement('img');
-        image.alt = 'Mermaid 图表';
+        labelEditorElement(image, 'editor.mermaidDiagram', 'alt');
         image.src = imageUrl;
         host.append(image);
       } else if (rendered.textContent?.trim() || rendered.childElementCount) {
         host.append(rendered);
       } else if (!inline) {
-        host.textContent = 'HTML 源码';
+        const status = document.createElement('span');
+        labelEditorElement(status, 'editor.htmlSource');
+        host.append(status);
       }
     } catch {
       if (current !== revision || !host.isConnected) return;
@@ -105,8 +108,7 @@ export function createPreview(host: HTMLElement, options: PreviewOptions) {
       displayedTheme = theme;
       const status = document.createElement('span');
       status.className = 'preview-status';
-      status.textContent =
-        kind === 'mermaid' ? '图表无法渲染，可查看源码。' : 'HTML 无法预览，可查看源码。';
+      labelEditorElement(status, kind === 'mermaid' ? 'editor.diagramFailed' : 'editor.htmlFailed');
       host.append(status);
     }
   }

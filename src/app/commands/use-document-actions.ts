@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import { message } from '../../i18n';
 import { isDirty, type useDocumentSession } from '../../features/documents';
 import type { EditorSurfaceHandle } from '../../features/editor';
 import type { DocumentFiles, FileSnapshot, FolderEntry, OpenBatch } from '../../platform/contract';
@@ -11,7 +12,7 @@ interface SaveIntent {
 }
 
 export type DocumentDecision =
-  | { type: 'close-tab'; tabId: string; title: string }
+  | { type: 'close-tab'; tabId: string; title: string; fileId: string | null }
   | { type: 'close-workspace' }
   | { type: 'replace'; token: number; file: FileSnapshot; candidate: string; intent: SaveIntent }
   | { type: 'review'; original: string | null; candidate: string; intent: SaveIntent }
@@ -97,7 +98,7 @@ export function useDocumentActions({
     if (!tab) return;
     if (isDirty(tab)) {
       activate(tabId);
-      setDecision({ type: 'close-tab', tabId, title: tab.title });
+      setDecision({ type: 'close-tab', tabId, title: tab.title, fileId: tab.fileId });
     } else {
       documents.remove(tabId);
     }
@@ -112,7 +113,7 @@ export function useDocumentActions({
     const tab = documents.getState().tabs.find((item) => item.tabId === intent.tabId);
     const snapshot = getEditor(intent.tabId)?.capture();
     if (!tab || !snapshot) {
-      documents.setNotice('请先结束当前输入，再保存。');
+      documents.setNotice(message('documents.finishBeforeSave'));
       return;
     }
     if (!snapshot.safeToSave || snapshot.needsFormatReview) {
@@ -155,7 +156,7 @@ export function useDocumentActions({
     if (!latest) return;
     const snapshot = getEditor(tab.tabId)?.capture();
     if (latest.markdown !== null && !snapshot) {
-      documents.setNotice('请先结束当前输入，再核对磁盘版本。');
+      documents.setNotice(message('documents.finishBeforeReview'));
       return;
     }
     setDecision({
@@ -171,7 +172,7 @@ export function useDocumentActions({
     const file = await documents.run(() => files.readFile(decision.file.fileId));
     if (!file) return;
     if (file.version !== decision.file.version) {
-      documents.setNotice('磁盘版本再次变化，请重新核对。');
+      documents.setNotice(message('documents.diskChangedAgain'));
       return;
     }
     const latest = documents.getState().tabs.find((item) => item.tabId === decision.tabId);
@@ -180,7 +181,7 @@ export function useDocumentActions({
       latest.revision !== decision.revision ||
       (latest.markdown !== null && !getEditor(decision.tabId)?.capture())
     ) {
-      documents.setNotice('正文或输入状态已变化，请重新核对后再载入。');
+      documents.setNotice(message('documents.changedBeforeReload'));
       return;
     }
     documents.reload(decision.tabId, file);
@@ -199,14 +200,14 @@ export function useDocumentActions({
         const current = getEditor(decision.intent.tabId)?.capture();
         if (current?.safeToSave && current.markdown === decision.candidate)
           void save(decision.intent, current.markdown);
-        else documents.setNotice('正文已更新，请重新核对保存版本。');
+        else documents.setNotice(message('documents.changedBeforeSave'));
         break;
       }
       case 'replace': {
         const current = getEditor(decision.intent.tabId)?.capture();
         if (current?.safeToSave && current.markdown === decision.candidate)
           void save(decision.intent, current.markdown, decision.token);
-        else documents.setNotice('正文已更新，请重新核对另存为版本。');
+        else documents.setNotice(message('documents.changedBeforeSaveAs'));
         break;
       }
       case 'disk-conflict':
@@ -226,15 +227,16 @@ export function useDocumentActions({
     documents.setNotice(null);
     setSwitching(true);
     try {
-      if (!(await editor.switchMode())) documents.setNotice('请先结束当前输入，再切换模式。');
+      if (!(await editor.switchMode()))
+        documents.setNotice(message('documents.finishBeforeSwitch'));
     } catch (error) {
       const reason = error instanceof Error ? error.message : '';
       switch (reason) {
         case 'source-only-markdown':
-          documents.setNotice('此文件含需要保留的语法，已保留源码模式。');
+          documents.setNotice(message('documents.keptSource'));
           break;
         case 'document-changed-during-switch':
-          documents.setNotice('切换期间正文有新编辑或正在组字，请再次切换。');
+          documents.setNotice(message('documents.changedBeforeSwitch'));
           break;
         case 'unsafe-visual-markdown':
         case 'format-review-required':
@@ -242,7 +244,7 @@ export function useDocumentActions({
           break;
         default:
           console.error('Editor mode switch failed', error);
-          documents.setNotice('无法安全切换编辑模式，当前编辑仍保留。');
+          documents.setNotice(message('documents.cannotSwitch'));
       }
     } finally {
       setSwitching(false);

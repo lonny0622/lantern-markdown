@@ -59,6 +59,20 @@ export interface AppearancePreferences {
   onThemeChange?(listener: (theme: Theme) => void): Promise<() => void>;
 }
 
+const LOCALES = ['zh-CN', 'en'] as const;
+export type Locale = (typeof LOCALES)[number];
+export const DEFAULT_LOCALE: Locale = 'zh-CN';
+
+export function isLocale(value: unknown): value is Locale {
+  return LOCALES.some((locale) => locale === value);
+}
+
+export interface LocalePreferences {
+  getLocale(): Promise<Locale>;
+  setLocale(locale: Locale): Promise<void>;
+  onLocaleChange?(listener: (locale: Locale) => void): Promise<() => void>;
+}
+
 const SETTINGS_PAGES = ['appearance', 'translation'] as const;
 export type SettingsPage = (typeof SETTINGS_PAGES)[number];
 
@@ -79,6 +93,7 @@ export interface DesktopHost {
   copyText(text: string): Promise<void>;
   onMenuCommand(listener: (command: WorkspaceCommand) => void): Promise<() => void>;
   appearance: AppearancePreferences;
+  locale: LocalePreferences;
   documents: DocumentFiles;
   translation: TranslationGateway | null;
   settingsWindow?: DesktopSettingsWindow;

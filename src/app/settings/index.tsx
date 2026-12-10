@@ -4,12 +4,21 @@ import type { DesktopSettingsWindow, SettingsPage } from '../../platform/contrac
 import { useModalDialog } from '../../ui/primitives';
 import { SettingsContent, type SettingsContentProps } from './content';
 
-interface SettingsWindowProps extends Pick<SettingsContentProps, 'appearance' | 'gateway'> {
+interface SettingsWindowProps extends Pick<
+  SettingsContentProps,
+  'appearance' | 'gateway' | 'localization'
+> {
   window: DesktopSettingsWindow;
   initialPage: SettingsPage;
 }
 
-export function SettingsWindow({ window, initialPage, appearance, gateway }: SettingsWindowProps) {
+export function SettingsWindow({
+  window,
+  initialPage,
+  appearance,
+  gateway,
+  localization,
+}: SettingsWindowProps) {
   const [page, setPage] = useState(initialPage);
   const [busy, setBusy] = useState(false);
 
@@ -60,6 +69,7 @@ export function SettingsWindow({ window, initialPage, appearance, gateway }: Set
         page={page}
         selectPage={setPage}
         appearance={appearance}
+        localization={localization}
         gateway={gateway}
         busy={busy}
         onBusyChange={setBusy}
@@ -68,7 +78,10 @@ export function SettingsWindow({ window, initialPage, appearance, gateway }: Set
   );
 }
 
-interface LocalSettingsProps extends Pick<SettingsContentProps, 'appearance' | 'gateway'> {
+interface LocalSettingsProps extends Pick<
+  SettingsContentProps,
+  'appearance' | 'gateway' | 'localization'
+> {
   page: SettingsPage | null;
   selectPage(page: SettingsPage): void;
   onClose(): void;
@@ -79,6 +92,7 @@ export function LocalSettings({
   selectPage,
   appearance,
   gateway,
+  localization,
   onClose,
 }: LocalSettingsProps) {
   const [busy, setBusy] = useState(false);
@@ -95,6 +109,7 @@ export function LocalSettings({
           page={page}
           selectPage={selectPage}
           appearance={appearance}
+          localization={localization}
           gateway={gateway}
           busy={busy}
           onBusyChange={setBusy}

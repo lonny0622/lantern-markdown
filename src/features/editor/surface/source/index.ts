@@ -1,10 +1,11 @@
 import { defaultKeymap, history, historyKeymap, redo, undo } from '@codemirror/commands';
 import { markdown as markdownLanguage } from '@codemirror/lang-markdown';
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
-import { EditorState } from '@codemirror/state';
+import { Compartment, EditorState } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
 
+import { i18n } from '../../../../i18n';
 import type { EditorInstance, EditorSnapshot, OnEdit } from '../contracts';
 import { trackCommittedEdits } from '../edit-tracker';
 import { splitMarkdown } from '../markdown-text';
@@ -29,11 +30,17 @@ export function createSourceEditor(
   onEdit: OnEdit,
 ): EditorInstance {
   const { bom, body, lineSeparator, canPreserveLineEndings } = splitMarkdown(initial.markdown);
+  const contentAttributes = new Compartment();
+  const sourceAttributes = () =>
+    EditorView.contentAttributes.of({
+      'aria-label': i18n.t('editor.markdownSource'),
+      spellcheck: 'false',
+    });
   const state = EditorState.create({
     doc: body,
     selection: { anchor: Math.min(initial.offset, body.replace(/\r\n?/g, '\n').length) },
     extensions: [
-      EditorView.contentAttributes.of({ 'aria-label': 'Markdown 源码', spellcheck: 'false' }),
+      contentAttributes.of(sourceAttributes()),
       EditorView.lineWrapping,
       markdownLanguage(),
       sourceCodeHighlight,
@@ -47,6 +54,9 @@ export function createSourceEditor(
   });
   const tracker = trackCommittedEdits(state.doc, onEdit);
   const view = new EditorView({ parent, state });
+  const updateLanguage = () =>
+    view.dispatch({ effects: contentAttributes.reconfigure(sourceAttributes()) });
+  i18n.on('languageChanged', updateLanguage);
   const baseline = view.state.doc;
   let needsLineEndingReview = !canPreserveLineEndings;
   return {
@@ -84,6 +94,9 @@ export function createSourceEditor(
       view.focus();
       view.dispatch({ effects: EditorView.scrollIntoView(view.state.selection.main.head) });
     },
-    destroy: () => view.destroy(),
+    destroy() {
+      i18n.off('languageChanged', updateLanguage);
+      view.destroy();
+    },
   };
 }

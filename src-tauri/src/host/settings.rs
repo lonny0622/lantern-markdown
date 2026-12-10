@@ -2,7 +2,10 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow, WebviewWindowBuilder};
 use tokio::sync::Mutex;
 
-use crate::contracts::{DesktopError, ErrorCode};
+use crate::{
+    contracts::{DesktopError, ErrorCode},
+    localization::{messages, LocaleState},
+};
 
 pub(super) const LABEL: &str = "settings";
 const PAGE_EVENT: &str = "settings-page-changed";
@@ -51,7 +54,11 @@ pub(super) async fn open_settings(
         .find(|window| window.label == LABEL)
         .ok_or_else(|| DesktopError::new(ErrorCode::HostUnavailable))?;
     WebviewWindowBuilder::from_config(&app, config)
-        .and_then(WebviewWindowBuilder::build)
+        .and_then(|builder| {
+            builder
+                .title(&messages(app.state::<LocaleState>().get()).settings_title)
+                .build()
+        })
         .map_err(unavailable)?;
     Ok(())
 }

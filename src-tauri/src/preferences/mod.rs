@@ -10,7 +10,7 @@ use std::{
 };
 use tempfile::{Builder, NamedTempFile};
 
-use crate::contracts::Theme;
+use crate::contracts::{Locale, Theme};
 
 const SCHEMA_VERSION: u32 = 1;
 
@@ -33,7 +33,9 @@ struct Preferences {
     schema_version: u32,
     #[serde(default)]
     theme: Theme,
-    // 主题写入要保留由同一偏好服务维护的其他字段。
+    #[serde(default)]
+    locale: Locale,
+    // 偏好写入要保留由同一服务维护的其他字段。
     #[serde(flatten)]
     other_fields: Map<String, Value>,
 }
@@ -43,6 +45,7 @@ impl Default for Preferences {
         Self {
             schema_version: SCHEMA_VERSION,
             theme: Theme::System,
+            locale: Locale::default(),
             other_fields: Map::new(),
         }
     }
@@ -67,18 +70,42 @@ impl PreferencesStore {
     }
 
     pub(crate) fn set_theme(&self, theme: Theme) -> Result<(), PreferencesError> {
+        self.update(|preferences| {
+            let changed = preferences.theme != theme;
+            preferences.theme = theme;
+            changed
+        })
+    }
+
+    pub(crate) fn locale(&self) -> Result<Locale, PreferencesError> {
         let _guard = self.lock()?;
-        let mut preferences = match self.load() {
-            Ok(preferences) if preferences.theme == theme => return Ok(()),
-            Ok(preferences) => preferences,
+        Ok(self.load()?.locale)
+    }
+
+    pub(crate) fn set_locale(&self, locale: Locale) -> Result<(), PreferencesError> {
+        self.update(|preferences| {
+            let changed = preferences.locale != locale;
+            preferences.locale = locale;
+            changed
+        })
+    }
+
+    fn update(
+        &self,
+        change: impl FnOnce(&mut Preferences) -> bool,
+    ) -> Result<(), PreferencesError> {
+        let _guard = self.lock()?;
+        let (mut preferences, recovered) = match self.load() {
+            Ok(preferences) => (preferences, false),
             Err(PreferencesError::Damaged(bytes)) => {
                 backup_damaged_preferences(&self.path, &bytes)?;
-                Preferences::default()
+                (Preferences::default(), true)
             }
             Err(error) => return Err(error),
         };
-        preferences.theme = theme;
-        save_preferences(&self.path, &preferences)?;
+        if change(&mut preferences) || recovered {
+            save_preferences(&self.path, &preferences)?;
+        }
         Ok(())
     }
 
@@ -152,6 +179,28 @@ mod tests {
         assert_eq!(store.theme()?, Theme::System);
         store.set_theme(Theme::Dark)?;
         assert_eq!(PreferencesStore::new(path).theme()?, Theme::Dark);
+        Ok(())
+    }
+
+    #[test]
+    fn saves_locale_and_keeps_theme_and_translation_settings() -> Result<(), PreferencesError> {
+        let directory = tempfile::tempdir()?;
+        let path = directory.path().join("preferences.json");
+        fs::write(
+            &path,
+            r#"{"schemaVersion":1,"theme":"dark","translation":{"model":"sample"}}"#,
+        )?;
+        let store = PreferencesStore::new(path.clone());
+        assert_eq!(store.locale()?, Locale::SimplifiedChinese);
+        store.set_locale(Locale::English)?;
+
+        let reopened = PreferencesStore::new(path.clone());
+        assert_eq!(reopened.locale()?, Locale::English);
+        assert_eq!(reopened.theme()?, Theme::Dark);
+        reopened.set_theme(Theme::Light)?;
+        let saved: Value = serde_json::from_slice(&fs::read(path)?).expect("保存结果应为有效 JSON");
+        assert_eq!(saved["locale"], "en");
+        assert_eq!(saved["translation"]["model"], "sample");
         Ok(())
     }
 

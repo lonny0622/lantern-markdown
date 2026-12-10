@@ -2,6 +2,7 @@ import type { Node as ProseNode } from '@milkdown/kit/prose/model';
 import { NodeSelection, Selection } from '@milkdown/kit/prose/state';
 import type { NodeViewConstructor } from '@milkdown/kit/prose/view';
 
+import { labelEditorElement } from '../../../localization';
 import { createPreview } from '../../../preview/mount';
 import { createCodeCopyButton } from './copy';
 
@@ -41,15 +42,20 @@ export function codeBlockView(
       isComposing: () => isComposing() || view.composing,
     });
     let showSource = false;
+    let previousLanguage: string | undefined;
 
     function update(next: ProseNode) {
       current = next;
       const language = String(next.attrs.language ?? '');
       const diagram = language.trim().toLowerCase() === 'mermaid';
-      label.textContent = language || '纯文本';
+      if (language !== previousLanguage) {
+        labelEditorElement(label, language ? null : 'editor.plainText');
+        if (language) label.textContent = language;
+        previousLanguage = language;
+      }
       pre.dataset.language = language;
       toggle.hidden = !diagram;
-      toggle.textContent = showSource ? '收起源码' : '查看源码';
+      labelEditorElement(toggle, showSource ? 'editor.hideSource' : 'editor.showSource');
       toggle.setAttribute('aria-expanded', String(diagram && showSource));
       figure.hidden = !diagram;
       pre.hidden = diagram && !showSource;
@@ -104,12 +110,12 @@ export function htmlView(inline: boolean, isComposing: () => boolean): NodeViewC
     if (!inline) {
       const header = document.createElement('div');
       header.className = 'editor-html-block__header';
-      header.textContent = 'HTML 预览';
+      labelEditorElement(header, 'editor.htmlPreview');
       dom.prepend(header);
       const details = document.createElement('details');
       details.className = 'editor-html-block__source';
       const summary = document.createElement('summary');
-      summary.textContent = '查看 HTML 源码';
+      labelEditorElement(summary, 'editor.showHtmlSource');
       details.append(summary, source);
       dom.append(details);
     }

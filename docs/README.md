@@ -22,5 +22,6 @@
 - 改文件夹浏览、侧栏布局或标题定位，查[左侧文件树](01-architecture/20261208-desktop-editor-spec.md#folder-tree)和[右侧文档大纲](01-architecture/20261208-desktop-editor-spec.md#outline)。
 - 改保存、草稿或会话恢复，查[文件保存](01-architecture/20261208-desktop-editor-spec.md#file-save)和[草稿与会话](01-architecture/20261208-desktop-editor-spec.md#workspace-recovery)。
 - 接桌面命令或翻译服务，查[桌面接口](01-architecture/20261208-desktop-editor-spec.md#desktop-contract)和[逐段双语](01-architecture/20261208-desktop-editor-spec.md#translation)。
+- 维护界面语言及跨窗口同步，查[界面语言](01-architecture/20261208-desktop-editor-spec.md#interface-language)和[模块架构](01-architecture/20261208-module-architecture.md#frontend)。
 - 复评桌面外壳或编辑器，查[技术选型与判定条件](01-architecture/20261208-technology-selection.md#poc-gates)。
 - 新建、拆分或移动文档，查[文档组织](05-governance/20261208-documentation-policy.md#organization)和[引用核验](05-governance/20261208-documentation-policy.md#verification)。

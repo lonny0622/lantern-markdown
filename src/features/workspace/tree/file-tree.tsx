@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import type { FolderEntry, RestoredFolder } from '../../../platform/contract';
 import { NavigationScroll, stickyAncestor } from '../../../ui/navigation';
 import { Button, Icon, IconButton } from '../../../ui/primitives';
@@ -55,18 +56,21 @@ function TreeEntry({
 }
 
 export function FileTree({ tree, activePath, disabled, choose, open }: FileTreeProps) {
+  const { t } = useTranslation();
   function renderBranch(folder: RestoredFolder, expanded: ReadonlySet<string>, path: string[]) {
     const folderId = folder.root.folderId;
     const items = tree.branches.get(folderId)?.get(branchKey(path));
     if (!items || items === 'loading')
       return (
         <p className="file-tree__hint" role="status">
-          正在读取目录…
+          {t('workspace.loadingFolder')}
         </p>
       );
     if (items === 'failed')
-      return <Button onClick={() => void tree.load(folderId, path)}>重试读取目录</Button>;
-    if (!items.length) return <p className="file-tree__hint">目录中没有 Markdown 文件或子目录</p>;
+      return (
+        <Button onClick={() => void tree.load(folderId, path)}>{t('workspace.retryFolder')}</Button>
+      );
+    if (!items.length) return <p className="file-tree__hint">{t('workspace.folderEmpty')}</p>;
 
     return (
       <ul className="file-tree__branch">
@@ -97,17 +101,22 @@ export function FileTree({ tree, activePath, disabled, choose, open }: FileTreeP
   return (
     <div className="file-tree">
       <div className="file-tree__actions">
-        <IconButton icon="folder" label="打开文件夹" disabled={disabled} onClick={choose} />
+        <IconButton
+          icon="folder"
+          label={t('common.openFolder')}
+          disabled={disabled}
+          onClick={choose}
+        />
         {tree.folders.length > 0 && (
           <>
             <IconButton
               icon="collapse"
-              label="折叠所有目录"
+              label={t('workspace.collapseFolders')}
               disabled={disabled || !tree.folders.some((folder) => folder.expanded)}
               onClick={tree.collapseAll}
             />
             <Button disabled={disabled} onClick={() => tree.restore(tree.folders)}>
-              刷新
+              {t('workspace.refresh')}
             </Button>
           </>
         )}
@@ -128,7 +137,7 @@ export function FileTree({ tree, activePath, disabled, choose, open }: FileTreeP
                   <IconButton
                     className="file-tree__remove"
                     icon="close"
-                    label={`从文件树移除 ${folder.root.name}`}
+                    label={t('workspace.removeRoot', { folder: folder.root.name })}
                     disabled={disabled}
                     onClick={() => tree.remove(folder.root.folderId)}
                   />
@@ -136,7 +145,7 @@ export function FileTree({ tree, activePath, disabled, choose, open }: FileTreeP
                 {folder.expanded &&
                   (folder.issue ? (
                     <p className="file-tree__hint" role="status">
-                      文件夹不可访问，请重新选择。
+                      {t('workspace.folderUnavailable')}
                     </p>
                   ) : (
                     renderBranch(folder, new Set(folder.expandedDirectories.map(branchKey)), [])
@@ -145,7 +154,7 @@ export function FileTree({ tree, activePath, disabled, choose, open }: FileTreeP
             ))}
           </ul>
         ) : (
-          <p className="file-tree__hint">未打开文件夹</p>
+          <p className="file-tree__hint">{t('workspace.noFolders')}</p>
         )}
       </NavigationScroll>
     </div>

@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 
-import { describeDocumentError } from '../../features/documents';
+import { message, type UiMessage } from '../../i18n';
+import { documentErrorMessage } from '../../features/documents';
 import type { SidebarPreferences } from '../../features/workspace';
 import {
   toDesktopError,
@@ -15,7 +16,7 @@ interface StartupOptions {
   restore(snapshot: WorkspaceRestoration): void;
   restoreTree(folders: RestoredFolder[]): void;
   setExpanded(preferences: SidebarPreferences): void;
-  setNotice(message: string): void;
+  setNotice(message: UiMessage): void;
 }
 
 export function useWorkspaceStartup({
@@ -50,10 +51,10 @@ export function useWorkspaceStartup({
           outline: snapshot.sidebars.outline,
         });
         setGeneration(snapshot.generation);
-        if (snapshot.issues[0]) setNotice(describeDocumentError(snapshot.issues[0]));
+        if (snapshot.issues[0]) setNotice(documentErrorMessage(snapshot.issues[0]));
       })
       .catch((error) => {
-        if (!cancelled) setNotice(describeDocumentError(toDesktopError(error).code));
+        if (!cancelled) setNotice(documentErrorMessage(toDesktopError(error).code));
       })
       .finally(() => {
         if (!cancelled) setStarting(false);
@@ -72,7 +73,7 @@ interface WorkspaceEvents {
   blocked: boolean;
   addFiles(batch: OpenBatch): void;
   requestClose(): void;
-  setNotice(message: string): void;
+  setNotice(message: UiMessage): void;
 }
 
 export function useWorkspaceEvents({
@@ -98,7 +99,7 @@ export function useWorkspaceEvents({
             setOpenQueue((queue) => [...queue, batch]);
         })
         .catch((error) => {
-          if (!cancelled) setNotice(describeDocumentError(toDesktopError(error).code));
+          if (!cancelled) setNotice(documentErrorMessage(toDesktopError(error).code));
         });
     }
     void files
@@ -141,7 +142,7 @@ export function useWorkspaceEvents({
         if (cancelled) stop();
         else unlisten = stop;
       })
-      .catch(() => setNotice('无法订阅恢复点关闭事件。'));
+      .catch(() => setNotice(message('workspace.closeEventsFailed')));
     return () => {
       cancelled = true;
       unlisten?.();

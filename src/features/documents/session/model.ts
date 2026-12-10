@@ -1,3 +1,4 @@
+import { type i18n } from '../../../i18n';
 import type {
   DocumentMode,
   DesktopErrorCode,
@@ -42,6 +43,35 @@ export interface TabBookmark {
 
 export function documentName(path: string): string {
   return path.split(/[\\/]/).at(-1) || path;
+}
+
+const RECOVERY_TITLE_SUFFIX = '（恢复草稿）';
+const UNTITLED_TITLE = /^(?:未命名|Untitled)(?: (\d+))?$/;
+
+export function displayDocumentTitle(
+  tab: Pick<DocumentTab, 'title' | 'fileId'>,
+  t: typeof i18n.t,
+): string {
+  if (tab.fileId) return tab.title;
+  const unnamed = UNTITLED_TITLE.exec(tab.title);
+  if (unnamed) {
+    return unnamed[1]
+      ? t('documents.numberedUntitled', { number: unnamed[1] })
+      : t('documents.untitled');
+  }
+  if (tab.title.endsWith(RECOVERY_TITLE_SUFFIX)) {
+    return t('documents.recoveredTitle', {
+      title: tab.title.slice(0, -RECOVERY_TITLE_SUFFIX.length),
+    });
+  }
+  return tab.title === '恢复草稿' ? t('workspace.restoredDraft') : tab.title;
+}
+
+export function suggestedDocumentTitle(tab: DocumentTab, t: typeof i18n.t): string {
+  if (!tab.fileId && tab.title.endsWith(RECOVERY_TITLE_SUFFIX)) {
+    return tab.title.slice(0, -RECOVERY_TITLE_SUFFIX.length);
+  }
+  return displayDocumentTitle(tab, t);
 }
 
 export function fromFile(file: FileSnapshot, tabId: string = crypto.randomUUID()): DocumentTab {

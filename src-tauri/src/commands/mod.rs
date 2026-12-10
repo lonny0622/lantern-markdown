@@ -9,11 +9,11 @@ use std::sync::{
 use tauri::{AppHandle, Emitter, State, WebviewWindow};
 
 use crate::{
-    contracts::{DesktopError, ErrorCode, Theme},
+    contracts::{DesktopError, ErrorCode, Locale, Theme},
     preferences::{PreferencesError, PreferencesStore},
 };
 
-async fn with_preferences<T: Send + 'static>(
+pub(crate) async fn with_preferences<T: Send + 'static>(
     store: Arc<PreferencesStore>,
     operation: impl FnOnce(&PreferencesStore) -> Result<T, PreferencesError> + Send + 'static,
 ) -> Result<T, DesktopError> {
@@ -27,9 +27,16 @@ async fn with_preferences<T: Send + 'static>(
             PreferencesError::Damaged(_) => ErrorCode::PreferencesDamaged,
             PreferencesError::Incompatible => ErrorCode::RecoveryIncompatible,
         };
-        eprintln!("外观偏好失败: {code:?}");
+        eprintln!("偏好操作失败: {code:?}");
         DesktopError::new(code)
     })
+}
+
+#[tauri::command]
+pub(crate) async fn get_locale(
+    store: State<'_, Arc<PreferencesStore>>,
+) -> Result<Locale, DesktopError> {
+    with_preferences(Arc::clone(&store), PreferencesStore::locale).await
 }
 
 #[tauri::command]

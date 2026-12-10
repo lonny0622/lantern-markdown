@@ -13,6 +13,9 @@ import {
 } from '@milkdown/kit/prose/tables';
 import type { NodeViewConstructor } from '@milkdown/kit/prose/view';
 
+import type { MessageKey } from '../../../../../i18n';
+import { labelEditorElement } from '../../../localization';
+
 const MIN_CELL_WIDTH_PX = 72;
 
 export function editableTableView(ctx: Ctx): NodeViewConstructor {
@@ -26,12 +29,12 @@ export function editableTableView(ctx: Ctx): NodeViewConstructor {
     const summary = document.createElement('summary');
     summary.className = 'button button--plain';
     summary.textContent = '⋯';
-    summary.setAttribute('aria-label', '表格操作');
-    summary.title = '表格操作';
+    labelEditorElement(summary, 'editor.tableActions', 'aria-label');
+    labelEditorElement(summary, 'editor.tableActions', 'title');
     const row = document.createElement('div');
     row.className = 'editor-table__commands';
     row.setAttribute('role', 'group');
-    row.setAttribute('aria-label', '行列和对齐');
+    labelEditorElement(row, 'editor.rowsColumnsAlignment', 'aria-label');
     tools.append(summary, row);
     dom.append(tools, table.dom);
     const commands = ctx.get(commandsCtx);
@@ -47,11 +50,11 @@ export function editableTableView(ctx: Ctx): NodeViewConstructor {
       return true;
     }
 
-    function addAction(label: string, run: () => void) {
+    function addAction(label: MessageKey, run: () => void) {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'button';
-      button.textContent = label;
+      labelEditorElement(button, label);
       button.addEventListener('mousedown', (event) => event.preventDefault());
       button.addEventListener('click', () => {
         if (!selectCell()) return;
@@ -69,31 +72,31 @@ export function editableTableView(ctx: Ctx): NodeViewConstructor {
       summary.focus();
     });
 
-    addAction('在下方插入行', () => {
+    addAction('editor.insertRowBelow', () => {
       commands.call(addRowAfterCommand.key);
     });
-    addAction('在右侧插入列', () => {
+    addAction('editor.insertColumnRight', () => {
       commands.call(addColAfterCommand.key);
     });
-    addAction('删除行', () => {
+    addAction('editor.deleteRow', () => {
       if (!isInTable(view.state)) return;
       const { top, bottom, map } = selectedRect(view.state);
       // 多格选区的锚点可能在数据行，而选区仍覆盖表头或所有数据行。
       if (top > 0 && bottom - top < map.height - 1) deleteRow(view.state, view.dispatch);
     });
-    addAction('删除列', () => {
+    addAction('editor.deleteColumn', () => {
       if (TableMap.get(table.node).width > 1) deleteColumn(view.state, view.dispatch);
     });
-    addAction('左对齐', () => {
+    addAction('editor.alignLeft', () => {
       commands.call(setAlignCommand.key, 'left');
     });
-    addAction('居中对齐', () => {
+    addAction('editor.alignCenter', () => {
       commands.call(setAlignCommand.key, 'center');
     });
-    addAction('右对齐', () => {
+    addAction('editor.alignRight', () => {
       commands.call(setAlignCommand.key, 'right');
     });
-    addAction('删除表格', () => {
+    addAction('editor.deleteTable', () => {
       deleteTable(view.state, view.dispatch);
     });
 

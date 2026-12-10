@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import {
   useEffect,
   useEffectEvent,
@@ -7,10 +8,11 @@ import {
   useSyncExternalStore,
 } from 'react';
 
+import { renderMessage } from '../../i18n';
 import type { EditorSurfaceHandle } from '../../features/editor';
 import {
   createTranslationQueue,
-  describeTranslationError,
+  translationErrorMessage,
   useTranslationSettings,
   type TranslationScope,
 } from '../../features/translation';
@@ -50,6 +52,7 @@ export function useTranslationWorkspace({
   getEditor,
   openSettings,
 }: Options) {
+  const { t, i18n } = useTranslation();
   const [consent, setConsent] = useState<TranslationConsent | null>(null);
   const [approvedVersion, setApprovedVersion] = useState<string | null>(null);
   const [enabledByTab, setEnabledByTab] = useState<ReadonlyMap<string, EnabledTranslation>>(
@@ -108,8 +111,8 @@ export function useTranslationWorkspace({
               status: 'failed' as const,
               message:
                 paragraph.canRetry && paragraph.error.code === 'rateLimited'
-                  ? '服务此前限制了请求频率，现在可以重试。'
-                  : describeTranslationError(paragraph.error),
+                  ? t('translation.rateLimitLifted')
+                  : renderMessage(t, translationErrorMessage(paragraph.error)),
               retry:
                 paragraph.canRetry && !current.stopped && scope
                   ? () => {
@@ -125,7 +128,7 @@ export function useTranslationWorkspace({
 
   useLayoutEffect(() => {
     if (!composing) present();
-  }, [composing, scopeKey, current]);
+  }, [composing, scopeKey, current, i18n.resolvedLanguage]);
 
   useEffect(() => () => queue.reset(), [queue]);
 

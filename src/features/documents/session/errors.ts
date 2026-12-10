@@ -1,28 +1,29 @@
+import { message, type UiMessage } from '../../../i18n';
 import type { DesktopErrorCode } from '../../../platform/contract';
 
-export function describeDocumentError(code: DesktopErrorCode): string {
+export function documentErrorMessage(code: DesktopErrorCode): UiMessage {
   switch (code) {
     case 'fileConflict':
-      return '文件已被其他应用修改。可以核对磁盘版本，或将当前内容另存为新文件。';
+      return message('documents.conflict');
     case 'recoveryIncompatible':
-      return '工作区记录不兼容，原恢复文件已保留。';
+      return message('documents.incompatible');
     case 'unsupportedEncoding':
-      return '此文件是非 UTF-8 文本，无法打开。';
+      return message('documents.unsupportedEncoding');
     case 'invalidInput':
-      return '文件类型不受支持，或文件超过 8 MiB。';
+      return message('documents.invalidInput');
     case 'notFound':
-      return '文件已移动或删除。';
+      return message('documents.notFound');
     case 'notAuthorized':
-      return '文件授权已失效或文件为只读。';
+      return message('documents.notAuthorized');
     case 'fileInUse':
-      return '无法安全替换此文件。请尝试另存为。';
+      return message('documents.fileInUse');
     case 'targetAlreadyOpen':
-      return '另存目标已在标签中打开。请选择新的文件名。';
+      return message('documents.targetAlreadyOpen');
     case 'writeUncertain':
-      return '文件可能已写入。请先核对磁盘版本。';
+      return message('documents.writeUncertain');
     case 'staleCheckpoint':
-      return '工作区状态已更新。当前检查点已过期。';
+      return message('documents.staleCheckpoint');
     default:
-      return '暂时无法完成文件操作。';
+      return message('documents.operationFailed');
   }
 }

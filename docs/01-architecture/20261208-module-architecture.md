@@ -26,6 +26,7 @@ src/
 ├── app/
 │   ├── bootstrap/
 │   ├── appearance/
+│   ├── localization/
 │   ├── commands/
 │   └── shell/
 ├── features/
@@ -47,6 +48,8 @@ src/
 │   └── translation/
 │       ├── requests/
 │       └── settings/
+├── i18n/
+│   └── locales/
 ├── platform/
 │   ├── contract/
 │   └── tauri/
@@ -65,6 +68,7 @@ src/
 | `editor` | 持有各标签的编辑状态、组合输入状态、选区、编辑修订号和模式内撤销历史。`surface` 接入编辑内核，`markdown` 处理共用的原文语法结构，`outline` 维护标题索引与定位，`highlight` 提供延迟加载的语言和着色区间，`preview` 管理异步预览的加载、作废和展示。 |
 | `translation` | 按标签持有双语开关、请求代次、分段任务、结果和重试状态。`settings` 持有翻译配置表单及连接测试状态。请求层通过分段快照和标识工作，通过编辑器入口提交只读译文。 |
 | `platform` | `contract` 维护前端一侧的桌面接口和传输类型，`tauri` 实现命令调用与事件接收。测试装配按同一接口替换宿主。 |
+| `i18n` | 配置 i18next 和 react-i18next，按功能集中维护中英文词条。React 消费 `useTranslation`，编辑器 DOM 适配只更新控件文案。由 `app/localization` 读取、保存和同步语言偏好，并在主窗口组字时延迟应用。 |
 | `ui` | 可复用的控件和设计令牌。`navigation` 提供自动隐藏的滚动条和分支吸顶样式，文件树和大纲各自保留行渲染和操作。表格编辑工具栏及译文状态留在功能模块。`theme` 提供共享令牌和主题应用入口，详见[设计体系](../02-design/20261208-design-system/README.md#usage)。 |
 
 当前标签编辑时，正文和撤销栈由编辑器直接更新。React 窗口只订阅标题、未保存标记、模式等需要展示的状态。保存、模式切换或草稿检查点才向编辑器请求对应修订的快照。对未激活文档可保留编辑状态，挂载的编辑视图只对应活动标签。
@@ -117,7 +121,8 @@ src-tauri/
 | `documents` | 按规范路径发放 `FileId` 并持有逐文件写锁。`disk` 负责 UTF-8 读取、版本检查、同目录临时写入与原子替换。`links` 校验 Markdown 相对链接的目标范围，并将合规网页地址交给系统。`recent` 管理最近文件的路径、历史 ID 与持久化恢复。 |
 | `folders` | 管理窗口中宿主已授权的多个根目录，按 `FolderId` 验证相对路径并按需列出直接子项。`search` 在这些根内扫描、去重和排序，并按请求代次取消过时的搜索。 |
 | `workspace` | 持有版本化会话、草稿清单和提交队列。恢复时通过 `documents` 和 `folders` 重建授权。`storage` 持有清单和草稿格式，`legacy` 只读导入 M1 草稿。 |
-| `preferences` | `preferences.json` 的唯一写入方。主题更新、翻译配置提交在同一处串行合入，避免两个服务各自覆盖整个偏好文件。 |
+| `preferences` | `preferences.json` 的唯一写入方。主题、界面语言和翻译配置在同一处串行合入。 |
+| `localization` | 按语言读取共享词条的 `native` 部分，为菜单、设置窗口标题和文件选择器提供文案。宿主在保存语言偏好后刷新这些界面并通知 WebView。 |
 | `translation` | `requests` 管理运行中的请求、取消和设置版本作废，`provider` 调用 OpenAI 兼容接口并映射错误。`endpoint` 负责端点规范化，`settings` 协调配置提交与凭据更换，`credentials` 封装系统钥匙串和端点绑定。 |
 
 ### 3.2 Rust 依赖约束
@@ -169,6 +174,7 @@ Rust 首版以编译可见性限制内部访问，以无 Tauri 窗口的服务�
 
 | 日期 | 变更摘要 | 关联模块 / 说明 |
 | --- | --- | --- |
+| 2026-12-10 | 记录语言词条、偏好同步和原生界面的依赖边界 | [前端分层](#frontend) · [Rust 系统边界](#rust) |
 | 2026-12-10 | 记录目录搜索与最近文件的前端和宿主职责 | [前端分层](#frontend) · [Rust 系统边界](#rust) |
 | 2026-12-09 | 同步 M4 请求取消、端点绑定和系统钥匙串的模块归属 | [Rust 系统边界](#rust) |
 | 2026-12-09 | 同步 M3 大纲、语法着色、异步预览和宿主菜单的归属 | [前端分层](#frontend) · [Rust 系统边界](#rust) |

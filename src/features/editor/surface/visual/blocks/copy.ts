@@ -1,11 +1,13 @@
+import type { MessageKey } from '../../../../../i18n';
+import { labelEditorElement } from '../../../localization';
 const FEEDBACK_MS = 1_600;
 
 export function createCodeCopyButton(copy: () => Promise<void> | undefined) {
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'button editor-code-block__copy';
-  button.title = '复制代码';
-  button.setAttribute('aria-label', '复制代码');
+  labelEditorElement(button, 'editor.copyCode', 'title');
+  labelEditorElement(button, 'editor.copyCode', 'aria-label');
   const glyph = document.createElement('span');
   glyph.className = 'editor-code-block__copy-glyph';
   glyph.setAttribute('aria-hidden', 'true');
@@ -18,12 +20,12 @@ export function createCodeCopyButton(copy: () => Promise<void> | undefined) {
   let disposed = false;
   let copying = false;
 
-  function report(message: string, state: 'done' | 'error') {
+  function report(message: MessageKey, state: 'done' | 'error') {
     if (disposed) return;
     button.dataset.copyState = state;
-    status.textContent = message;
+    labelEditorElement(status, message);
     timer = setTimeout(() => {
-      status.textContent = '';
+      labelEditorElement(status, null);
       delete button.dataset.copyState;
     }, FEEDBACK_MS);
   }
@@ -34,14 +36,14 @@ export function createCodeCopyButton(copy: () => Promise<void> | undefined) {
     const pending = copy();
     if (!pending) return;
     clearTimeout(timer);
-    status.textContent = '';
+    labelEditorElement(status, null);
     delete button.dataset.copyState;
     copying = true;
     button.setAttribute('aria-disabled', 'true');
     void pending
       .then(
-        () => report('已复制', 'done'),
-        () => report('复制失败', 'error'),
+        () => report('editor.copied', 'done'),
+        () => report('editor.copyFailed', 'error'),
       )
       .finally(() => {
         copying = false;

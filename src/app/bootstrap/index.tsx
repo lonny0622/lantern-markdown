@@ -1,9 +1,11 @@
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 
+import { i18n } from '../../i18n';
 import { createBrowserHost } from '../../platform/browser';
 import { createTauriHost, hasTauriHost } from '../../platform/tauri';
 import { createAppearance, type Appearance } from '../appearance';
+import { connectLocalization, type Localization } from '../localization';
 import { SettingsWindow } from '../settings';
 import { Workspace } from '../shell';
 
@@ -14,13 +16,18 @@ export async function startWorkspace() {
   const host = native ? createTauriHost() : createBrowserHost();
   const container = document.getElementById('root');
   let appearance: Appearance | undefined;
+  let localization: Localization | undefined;
   let root: Root | undefined;
   const settings = host.settingsWindow?.isSettingsWindow ? host.settingsWindow : undefined;
 
   try {
     if (!container) throw new Error('Missing workspace root');
-    const prepared = await createAppearance(host.appearance);
+    const [prepared, language] = await Promise.all([
+      createAppearance(host.appearance),
+      connectLocalization(host.locale),
+    ]);
     appearance = prepared;
+    localization = language;
     const initialSettingsPage = await settings?.readPage();
     root = createRoot(container);
     const mounted = root;
@@ -31,11 +38,13 @@ export async function startWorkspace() {
             window={settings}
             initialPage={initialSettingsPage}
             appearance={prepared}
+            localization={language}
             gateway={host.translation}
           />
         ) : (
           <Workspace
             appearance={prepared}
+            localization={language}
             files={host.documents}
             copyText={host.copyText}
             translationGateway={host.translation}
@@ -50,10 +59,11 @@ export async function startWorkspace() {
   } catch (error) {
     root?.unmount();
     appearance?.dispose();
+    localization?.dispose();
     const message = document.createElement('p');
     message.className = 'startup-message';
     message.setAttribute('role', 'alert');
-    message.textContent = '灯下 Markdown 未能完成启动。请关闭窗口后重试。';
+    message.textContent = i18n.t('workspace.startupFailed');
     (container ?? document.body).replaceChildren(message);
     console.error('Workspace startup failed', error);
   }
@@ -64,6 +74,7 @@ export async function startWorkspace() {
     if (!event.persisted) {
       root?.unmount();
       appearance?.dispose();
+      localization?.dispose();
     }
   });
 }

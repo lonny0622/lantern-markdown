@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next';
+import { renderMessage, type UiMessage } from '../../i18n';
 import { RecentFiles } from '../../features/documents';
 import type { DocumentFiles } from '../../platform/contract';
 import { Button, Icon, Notice } from '../../ui/primitives';
@@ -6,7 +8,7 @@ interface WelcomeProps {
   starting: boolean;
   disabled: boolean;
   openLabel: string;
-  notice: string | null;
+  notice: UiMessage | null;
   files: Pick<DocumentFiles, 'listRecentFiles'>;
   create(): void;
   open(): void;
@@ -25,17 +27,18 @@ export function Welcome({
   openFolder,
   openRecent,
 }: WelcomeProps) {
+  const { t } = useTranslation();
   return (
     <section className="empty-workspace" aria-labelledby="workspace-title">
       <span className="lantern-mark" aria-hidden="true" />
-      <h1 id="workspace-title">灯下 Markdown</h1>
+      <h1 id="workspace-title">{t('common.appName')}</h1>
       {starting ? (
-        <p role="status">正在恢复工作区…</p>
+        <p role="status">{t('workspace.restoring')}</p>
       ) : (
         <div className="empty-workspace__actions">
           <Button onClick={create} disabled={disabled}>
             <Icon name="file-add" />
-            <span>新建文档</span>
+            <span>{t('common.newDocument')}</span>
             <kbd aria-hidden="true">⌘N</kbd>
           </Button>
           <Button onClick={open} disabled={disabled}>
@@ -45,12 +48,12 @@ export function Welcome({
           </Button>
           <Button onClick={openFolder} disabled={disabled}>
             <Icon name="folder" />
-            <span>打开文件夹</span>
+            <span>{t('common.openFolder')}</span>
             <kbd aria-hidden="true">⇧⌘O</kbd>
           </Button>
         </div>
       )}
-      {notice && <Notice kind="error">{notice}</Notice>}
+      {notice && <Notice kind="error">{renderMessage(t, notice)}</Notice>}
       {!starting && <RecentFiles files={files} disabled={disabled} onOpen={openRecent} />}
     </section>
   );

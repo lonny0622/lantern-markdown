@@ -1,6 +1,15 @@
 import sample from './sample.md?raw';
 
-import type { DesktopHost, FileSnapshot, Theme, WorkspaceCheckpoint } from '../contract';
+import {
+  DEFAULT_LOCALE,
+  isLocale,
+  type DesktopHost,
+  type FileSnapshot,
+  type Theme,
+  type WorkspaceCheckpoint,
+} from '../contract';
+
+const LOCALE_PREFERENCE_KEY = 'lantern-markdown.locale';
 
 const samples: FileSnapshot[] = [
   { fileId: 'sample', displayPath: '/示例/编辑样例.md', markdown: sample, version: '0' },
@@ -34,6 +43,23 @@ export function createBrowserHost(): DesktopHost {
   return {
     copyText: (text) => navigator.clipboard.writeText(text),
     translation: null,
+    locale: {
+      async getLocale() {
+        const stored = localStorage.getItem(LOCALE_PREFERENCE_KEY);
+        return isLocale(stored) ? stored : DEFAULT_LOCALE;
+      },
+      async setLocale(locale) {
+        localStorage.setItem(LOCALE_PREFERENCE_KEY, locale);
+      },
+      async onLocaleChange(listener) {
+        function synchronize(event: StorageEvent) {
+          if (event.key !== LOCALE_PREFERENCE_KEY) return;
+          listener(isLocale(event.newValue) ? event.newValue : DEFAULT_LOCALE);
+        }
+        window.addEventListener('storage', synchronize);
+        return () => window.removeEventListener('storage', synchronize);
+      },
+    },
     appearance: {
       async getTheme() {
         return theme;

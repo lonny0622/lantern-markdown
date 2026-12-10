@@ -2,7 +2,13 @@ import { isTauri } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
 
-import { isSettingsPage, isTheme, isWorkspaceCommand, type DesktopHost } from '../contract';
+import {
+  isLocale,
+  isSettingsPage,
+  isTheme,
+  isWorkspaceCommand,
+  type DesktopHost,
+} from '../contract';
 import { documentFiles } from './documents';
 import { invalidResponse, invokeDesktop } from './invoke';
 import { translationGateway } from './translation';
@@ -29,6 +35,20 @@ export function createTauriHost(): DesktopHost {
       onThemeChange: (listener) =>
         listen<unknown>('appearance-changed', ({ payload }) => {
           if (isTheme(payload)) listener(payload);
+        }),
+    },
+    locale: {
+      async getLocale() {
+        const locale = await invokeDesktop('get_locale');
+        if (!isLocale(locale)) throw invalidResponse();
+        return locale;
+      },
+      async setLocale(locale) {
+        await invokeDesktop('set_locale', { locale });
+      },
+      onLocaleChange: (listener) =>
+        listen<unknown>('locale-changed', ({ payload }) => {
+          if (isLocale(payload)) listener(payload);
         }),
     },
     settingsWindow: {

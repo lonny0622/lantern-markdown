@@ -1,3 +1,4 @@
+import { message, type UiMessage } from '../../i18n';
 import {
   useEffectEvent,
   useLayoutEffect,
@@ -22,7 +23,7 @@ interface DocumentLinkOptions {
   editor(): EditorSurfaceHandle | null;
   run(action: () => Promise<FileSnapshot>): Promise<FileSnapshot | undefined>;
   open(file: FileSnapshot): boolean;
-  notify(message: string): void;
+  notify(message: UiMessage): void;
 }
 
 function headingSlug(title: string): string {
@@ -70,7 +71,7 @@ export function useDocumentLinks({
         return;
       }
     }
-    notify('未找到链接指向的锚点。');
+    notify(message('documents.anchorMissing'));
   }
 
   const finishLink = useEffectEvent(() => {
@@ -96,7 +97,7 @@ export function useDocumentLinks({
       if (/^[a-z][a-z0-9+.-]*:/i.test(raw)) {
         const url = new URL(raw);
         if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) {
-          notify('此链接类型不支持打开。');
+          notify(message('documents.unsupportedLink'));
           return;
         }
         await files.openWebLink(url.href);
@@ -112,7 +113,7 @@ export function useDocumentLinks({
         return;
       }
       if (!active?.fileId || relative.startsWith('/') || relative.includes('\\')) {
-        notify('本地文档链接需要已打开文件中的相对路径。');
+        notify(message('documents.relativeLink'));
         return;
       }
       const origin = active.fileId;
@@ -124,7 +125,7 @@ export function useDocumentLinks({
       }
       if (open(file) && fragment) pending.current = { fileId: file.fileId, fragment };
     } catch {
-      notify('无法打开此链接，请检查地址。');
+      notify(message('documents.linkFailed'));
     }
   }
 

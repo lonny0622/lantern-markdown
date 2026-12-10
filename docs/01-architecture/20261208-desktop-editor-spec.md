@@ -114,6 +114,13 @@ Rust 只遍历通过系统选择器或已保存会话授权的根目录。枚举
 - 欢迎页显示最多 20 个本机最近文件。成功打开或另存为后按规范路径去重，最近一项排到前面。无历史记录时用本次恢复成功的标签初始化。宿主原子写入历史，路径优先以 UTF-8 字符串保存，必要时保留系统原生编码。历史无法解析时备份原始字节再重建。列表隐藏暂时找不到或已被链接替换的路径，重开时按不透明历史 ID 再次核对路径。历史读写失败与文档打开、保存结果分开处理。
 - 可视代码块的复制按钮将当前代码纯文本写入系统剪贴板。Mermaid 折叠源码时也可复制。等待剪贴板时保留按钮的键盘焦点。反馈位于代码头部，复制不产生编辑事务。原生剪贴板调用只接受工作区窗口的写入。
 
+<a id="interface-language"></a>
+### 3.9 界面语言
+
+设置的外观分类提供简体中文和 English，首次启动及旧偏好缺少语言字段时使用简体中文。选择后立即同步主窗口、独立设置窗口、应用菜单和应用提供的后续文件选择器标题，重新启动沿用保存的语言。编辑器组字时，主窗口等待组合结束再应用界面语言。已打开文档、正文、选区和撤销记录继续由原编辑器实例持有。
+
+界面语言与段落翻译目标语言各自保存。预置目标语言在下拉和双语状态中使用当地化名称，提交给翻译服务的目标语言值保持原配置。Markdown、文件名、自定义的语言名称和译文以原文字面内容显示。
+
 <a id="translation"></a>
 ## 四. 逐段双语与凭据
 
@@ -291,8 +298,17 @@ interface AppearancePreferences {
   setTheme(theme: Theme): Promise<void>;
 }
 
+type Locale = "zh-CN" | "en";
+
+interface LocalePreferences {
+  getLocale(): Promise<Locale>;
+  setLocale(locale: Locale): Promise<void>;
+  onLocaleChange?(listener: (locale: Locale) => void): Promise<() => void>;
+}
+
 interface DesktopHost {
   appearance: AppearancePreferences;
+  locale: LocalePreferences;
   /** 前端已准备好显示工作区后通知宿主。 */
   showWorkspace(): Promise<void>;
 }
@@ -359,6 +375,8 @@ M2 文件与会话 IPC 的机器定义在 [TypeScript 契约](../../src/platform
 
 ### 5.2 磁盘格式
 
+界面语言通过 `get_locale`、`set_locale` 与宿主通信。写入完成后，宿主以 `locale-changed` 通知当前窗口，事件负载为语言代码。偏好文件的顶层 `locale` 保存语言代码，浏览器预览使用同源本地存储。
+
 正式版在独立应用数据目录内维护三类版本化记录。会话清单 `workspace.json` 保存 `schemaVersion: 1`、已提交序号、活动标签和按顺序排列的记录。条目沿用 `CheckpointTab` 的显示字段，将 `fileId` 写成经宿主授权的绝对路径或空值，草稿写成对应草稿文件引用或空值。`folders` 按顺序保存经宿主授权的根路径与展开状态，恢复时重新发放 `FolderId`。旧版的单根 `folderTree` 恢复为一个已展开的根。`SidebarState` 独立保存两侧面板偏好，缺省为收起。草稿文件保存 `schemaVersion: 1` 与 `Draft`。可视结构字段可选，编辑器结构有独立版本且单份 JSON 上限为 32 MiB。清单持有标签标识和草稿引用，恢复阶段校验草稿文件的内容哈希。M1 的 `prototype-draft.json` 在缺少新版清单时只读导入。偏好 `preferences.json` 保存 `schemaVersion: 1`、主题和当前 `TranslationConfig`、设置版本及可空的凭据引用。总览返回的凭据状态由宿主生成。译文和密钥不写入这些 JSON 文件。
 
 <a id="delivery"></a>
@@ -389,6 +407,7 @@ M2 文件与会话 IPC 的机器定义在 [TypeScript 契约](../../src/platform
 
 | 日期 | 变更摘要 | 关联模块 / 说明 |
 | --- | --- | --- |
+| 2026-12-10 | 加入简体中文、英文界面及独立的持久化语言偏好 | [界面语言](#interface-language) |
 | 2026-12-10 | 同步搜索弹窗隔离、历史恢复、复制焦点、设置菜单与双语确认失效 | [目录搜索、最近文件和复制代码](#file-discovery) · [逐段双语](#translation) |
 | 2026-12-09 | 支持多根目录及其恢复，兼容旧版单根清单 | [文件树](#folder-tree) · [桌面契约](#desktop-contract) |
 | 2026-12-09 | 同步两侧栏独立滚动、父级吸顶与单一开关行为 | [文件树](#folder-tree) · [大纲](#outline) |

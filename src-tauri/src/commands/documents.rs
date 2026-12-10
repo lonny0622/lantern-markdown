@@ -15,6 +15,7 @@ use crate::{
     },
     documents::{is_markdown, links, Documents, OpenRequests, MARKDOWN_EXTENSIONS},
     folders::Folders,
+    localization::{messages, LocaleState},
     workspace::Workspace,
 };
 
@@ -49,15 +50,17 @@ fn open_batch(documents: &Documents, paths: Vec<PathBuf>) -> OpenBatch {
 pub(crate) async fn choose_files(
     window: WebviewWindow,
     documents: State<'_, Arc<Documents>>,
+    locale: State<'_, LocaleState>,
 ) -> Result<OpenBatch, DesktopError> {
     let documents = Arc::clone(&documents);
+    let text = messages(locale.get());
     blocking(move || {
         let selection = window
             .dialog()
             .file()
-            .set_title("打开 Markdown")
+            .set_title(&text.pick_documents)
             .set_parent(&window)
-            .add_filter("Markdown 或文本", MARKDOWN_EXTENSIONS)
+            .add_filter(&text.pick_document_types, MARKDOWN_EXTENSIONS)
             .blocking_pick_files();
         let paths = selection
             .unwrap_or_default()
@@ -88,13 +91,15 @@ pub(crate) async fn take_open_requests(
 pub(crate) async fn choose_folders(
     window: WebviewWindow,
     folders: State<'_, Arc<Folders>>,
+    locale: State<'_, LocaleState>,
 ) -> Result<OpenedFolders, DesktopError> {
     let folders = Arc::clone(&folders);
+    let text = messages(locale.get());
     blocking(move || {
         let selection = window
             .dialog()
             .file()
-            .set_title("打开文件夹")
+            .set_title(&text.pick_folder)
             .set_parent(&window)
             .blocking_pick_folders()
             .unwrap_or_default();
@@ -244,13 +249,15 @@ pub(crate) async fn save_as(
     window: WebviewWindow,
     documents: State<'_, Arc<Documents>>,
     input: SaveAsInput,
+    locale: State<'_, LocaleState>,
 ) -> Result<Option<SaveAsOutcome>, DesktopError> {
     let documents = Arc::clone(&documents);
+    let text = messages(locale.get());
     blocking(move || {
         let selected = window
             .dialog()
             .file()
-            .set_title("另存为")
+            .set_title(&text.pick_save_as)
             .set_parent(&window)
             .add_filter("Markdown", MARKDOWN_EXTENSIONS)
             .set_file_name(input.suggested_name)

@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useRef } from 'react';
 
 import { Button, useModalDialog } from '../../../ui/primitives';
@@ -23,6 +24,7 @@ export function TranslationConsentDialog({
   onClose(): void;
   onSettings(): void;
 }) {
+  const { t, i18n } = useTranslation();
   const modal = useModalDialog(true);
   const remember = useRef<HTMLInputElement>(null);
   return (
@@ -37,38 +39,39 @@ export function TranslationConsentDialog({
         if (choice === 'settings') onSettings();
       }}
     >
-      <h2 id="translation-consent-title">为此文档开启双语阅读？</h2>
+      <h2 id="translation-consent-title">{t('translation.consentTitle')}</h2>
       <p>
-        《{title}》的可翻译段落
-        {wordCount > 0 && `（约 ${wordCount.toLocaleString('zh-CN')} 词）`}
-        将发送给你的翻译服务。
+        {wordCount > 0
+          ? t('translation.consentCount', {
+              title,
+              words: wordCount.toLocaleString(i18n.resolvedLanguage),
+            })
+          : t('translation.consentText', { title })}
       </p>
       <dl className="translation-consent__destination">
-        <dt>服务</dt>
+        <dt>{t('translation.service')}</dt>
         <dd>{destination}</dd>
-        <dt>模型</dt>
+        <dt>{t('translation.model')}</dt>
         <dd>{model}</dd>
-        <dt>目标语言</dt>
+        <dt>{t('translation.targetLanguage')}</dt>
         <dd>{language}</dd>
       </dl>
-      <p className="translation-consent__note">
-        代码块、图表和表格不会发送。链接只发送正文中可见的文字。译文显示在各段原文下方，可阅读和复制，不会写入文件。
-      </p>
+      <p className="translation-consent__note">{t('translation.consentNote')}</p>
       <form method="dialog" className="translation-consent__form">
         <label className="translation-consent__remember">
           <input ref={remember} type="checkbox" />
-          本次运行不再询问此服务
+          {t('translation.rememberConsent')}
         </label>
         <div className="translation-consent__actions">
           <Button className="translation-consent__settings" type="submit" value="settings">
-            更改设置…
+            {t('translation.changeSettings')}
           </Button>
           <div className="translation-consent__decision">
             <Button autoFocus variant="outline" type="submit" value="cancel">
-              取消
+              {t('common.cancel')}
             </Button>
             <Button variant="primary" type="submit" value="enable">
-              翻译此文档
+              {t('translation.translateDocument')}
             </Button>
           </div>
         </div>

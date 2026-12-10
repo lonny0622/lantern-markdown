@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 
+import { message, type UiMessage } from '../../../i18n';
 import type {
   DocumentFiles,
   WorkspaceCheckpoint,
@@ -16,7 +17,7 @@ interface CheckpointOptions {
   generation: number | null;
   blocked: boolean;
   capture(): CheckpointContents;
-  report(message: string): void;
+  report(message: UiMessage): void;
 }
 
 export function useWorkspaceCheckpoint(options: CheckpointOptions) {
@@ -62,11 +63,11 @@ export function useWorkspaceCheckpoint(options: CheckpointOptions) {
         const names = checkpoint.tabs
           .filter((tab) => failed.has(tab.tabId))
           .map((tab) => tab.title);
-        report(`以下草稿未能写入最新恢复点：${names.join('、')}。其余标签已保存恢复点。`);
+        report(message('workspace.checkpointPartial', { names }));
         return false;
       } catch {
         state.changed = true;
-        report('工作区恢复点未写入。下次编辑或关闭窗口时会重试。');
+        report(message('workspace.checkpointFailed'));
         return false;
       }
     });
