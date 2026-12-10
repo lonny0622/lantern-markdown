@@ -15,6 +15,7 @@ interface Drag {
   originX: number;
   startWidthPx: number;
   widthPx: number;
+  frame: number;
   handle: HTMLDivElement;
   slot: HTMLDivElement;
 }
@@ -29,6 +30,7 @@ interface SidebarSeparatorProps {
 }
 
 function clearDrag(drag: Drag) {
+  cancelAnimationFrame(drag.frame);
   drag.slot.style.removeProperty('--sidebar-live-width');
   delete drag.slot.dataset.resizing;
   if (drag.handle.hasPointerCapture(drag.pointerId)) {
@@ -70,6 +72,7 @@ export function SidebarSeparator({
       originX: event.clientX,
       startWidthPx,
       widthPx: startWidthPx,
+      frame: 0,
       handle,
       slot: element,
     };
@@ -87,8 +90,13 @@ export function SidebarSeparator({
     );
     if (current.widthPx === width) return;
     current.widthPx = width;
-    // 只有分隔条和布局跟随指针。松手后才更新 React 中的宽度偏好。
-    current.slot.style.setProperty('--sidebar-live-width', `${width}px`);
+    if (!current.frame) {
+      current.frame = requestAnimationFrame(() => {
+        current.frame = 0;
+        // 高频指针事件只更新最新宽度，每帧最多布局一次。
+        current.slot.style.setProperty('--sidebar-live-width', `${current.widthPx}px`);
+      });
+    }
   }
 
   function finish(event: PointerEvent<HTMLDivElement>, commit: boolean) {
