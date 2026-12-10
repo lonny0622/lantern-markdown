@@ -45,6 +45,10 @@
   overflow-wrap: anywhere;
 }
 
+:is(.editor-table, .preview-surface) [data-compact-table-cell] {
+  white-space: nowrap;
+}
+
 .editor-table th,
 .preview-surface th {
   border-block-end-color: var(--ln-role-table-header-divider);

@@ -1,6 +1,8 @@
 import DOMPurify from 'dompurify';
 import { marked } from 'marked';
 
+import { setCompactTableCell } from '../table/compact-cell';
+
 const sanitizer = DOMPurify(window);
 
 const ALLOWED_TAGS = [
@@ -70,5 +72,10 @@ export function renderSafeHtml(source: string, inline = false): DocumentFragment
     RETURN_DOM_FRAGMENT: true,
   });
   if (!clean) throw new Error('html-sanitizer-unavailable');
+  for (const cell of clean.querySelectorAll<HTMLTableCellElement>('td, th')) {
+    if (!cell.querySelector('br, pre, table, ul, ol, dl, details, blockquote')) {
+      setCompactTableCell(cell, cell.textContent);
+    }
+  }
   return clean;
 }

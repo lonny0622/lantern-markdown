@@ -30,6 +30,7 @@ import { blockHtml, groupedHtml, inlineHtml } from './blocks/html-schema';
 import { visualCodeHighlight } from './blocks/highlight';
 import { codeBlockView, htmlView } from './blocks/views';
 import { activeTable } from './table/active';
+import { adaptiveTableCellView } from './table/cell-view';
 import { editableTableView } from './table/view';
 import {
   paragraphTranslationPlugin,
@@ -93,6 +94,8 @@ export async function createVisualEditor(
           html: htmlView(true, isComposing),
           html_block: htmlView(false, isComposing),
           table: editableTableView(ctx),
+          table_cell: adaptiveTableCellView,
+          table_header: adaptiveTableCellView,
         },
         handleClick: (_view, _position, event) => {
           if (!(event.target instanceof Element) || !event.target.closest('a[href]')) return false;
