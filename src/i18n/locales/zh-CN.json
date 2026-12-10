@@ -41,6 +41,7 @@
     "folderEmpty": "目录中没有 Markdown 文件或子目录",
     "collapseFolders": "折叠所有目录",
     "refresh": "刷新",
+    "refreshing": "正在刷新…",
     "removeRoot": "从文件树移除 {{folder}}",
     "folderUnavailable": "文件夹不可访问，请重新选择。",
     "noFolders": "未打开文件夹",

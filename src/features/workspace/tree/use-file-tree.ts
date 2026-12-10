@@ -10,6 +10,24 @@ import type {
 type Branch = FolderEntry[] | 'loading' | 'failed';
 type RootBranches = ReadonlyMap<string, Branch>;
 
+function sameEntries(previous: Branch | undefined, next: Branch) {
+  return (
+    previous === next ||
+    (Array.isArray(previous) &&
+      Array.isArray(next) &&
+      previous.length === next.length &&
+      previous.every((entry, index) => {
+        const updated = next[index]!;
+        return (
+          entry.displayPath === updated.displayPath &&
+          entry.name === updated.name &&
+          entry.directory === updated.directory &&
+          branchKey(entry.path) === branchKey(updated.path)
+        );
+      }))
+  );
+}
+
 export function branchKey(path: readonly string[]) {
   return path.join('/');
 }
@@ -28,10 +46,12 @@ function visiblePaths(folder: RestoredFolder) {
 export function useFileTree(files: DocumentFiles) {
   const [folders, setFolders] = useState<RestoredFolder[]>([]);
   const [branches, setBranches] = useState(new Map<string, RootBranches>());
+  const [refreshing, setRefreshing] = useState(false);
   const requests = useRef(new Map<string, Map<string, symbol>>());
+  const refreshRequest = useRef<symbol | null>(null);
 
   const load = useCallback(
-    async (folderId: string, path: string[]) => {
+    async (folderId: string, path: string[], keepRows = false) => {
       const key = branchKey(path);
       let pending = requests.current.get(folderId);
       if (!pending) {
@@ -44,6 +64,12 @@ export function useFileTree(files: DocumentFiles) {
 
       function update(branch: Branch) {
         setBranches((current) => {
+          const previous = current.get(folderId)?.get(key);
+          if (
+            (keepRows && branch === 'loading' && Array.isArray(previous)) ||
+            sameEntries(previous, branch)
+          )
+            return current;
           const updated = new Map(current.get(folderId));
           updated.set(key, branch);
           return new Map(current).set(folderId, updated);
@@ -76,6 +102,8 @@ export function useFileTree(files: DocumentFiles) {
 
   const restore = useCallback(
     (snapshot: RestoredFolder[]) => {
+      refreshRequest.current = null;
+      setRefreshing(false);
       requests.current.clear();
       setBranches(new Map());
       setFolders(snapshot);
@@ -83,6 +111,41 @@ export function useFileTree(files: DocumentFiles) {
     },
     [loadVisible],
   );
+
+  async function refresh() {
+    if (refreshRequest.current) return;
+    const pathsByRoot = folders.map((folder) => ({
+      id: folder.root.folderId,
+      paths: visiblePaths(folder),
+    }));
+    const request = Symbol();
+    refreshRequest.current = request;
+    setRefreshing(true);
+    requests.current.clear();
+    setBranches((current) => {
+      // 保留可见目录的滚动锚点，折叠分支在重新展开时读取。
+      const retained = new Map<string, RootBranches>();
+      for (const { id, paths } of pathsByRoot) {
+        const byPath = current.get(id);
+        if (!byPath) continue;
+        const entries = new Map<string, Branch>();
+        for (const path of paths) {
+          const key = branchKey(path);
+          const branch = byPath.get(key);
+          if (branch) entries.set(key, branch);
+        }
+        retained.set(id, entries);
+      }
+      return retained;
+    });
+    await Promise.all(
+      pathsByRoot.flatMap(({ id, paths }) => paths.map((path) => load(id, path, true))),
+    );
+    if (refreshRequest.current === request) {
+      refreshRequest.current = null;
+      setRefreshing(false);
+    }
+  }
 
   function replaceFolder(folder: RestoredFolder) {
     setFolders((current) =>
@@ -138,5 +201,16 @@ export function useFileTree(files: DocumentFiles) {
     );
   }
 
-  return { folders, branches, restore, add, remove, toggle, load, collapseAll };
+  return {
+    folders,
+    branches,
+    restore,
+    add,
+    remove,
+    toggle,
+    load,
+    collapseAll,
+    refresh,
+    refreshing,
+  };
 }

@@ -41,6 +41,7 @@
     "folderEmpty": "No Markdown files or subfolders",
     "collapseFolders": "Collapse All Folders",
     "refresh": "Refresh",
+    "refreshing": "Refreshing…",
     "removeRoot": "Remove {{folder}} from File Tree",
     "folderUnavailable": "This folder is unavailable. Select it again to reconnect.",
     "noFolders": "No folders open",
