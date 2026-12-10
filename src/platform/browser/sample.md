@@ -1,4 +1,4 @@
-# 灯下 Markdown
+# Lantern
 
 这份样例用于在可视编辑和源码之间切换。Edit the text, then save your changes.
 

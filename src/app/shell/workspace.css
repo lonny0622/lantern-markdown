@@ -270,21 +270,9 @@
 }
 
 .lantern-mark {
-  display: grid;
+  display: block;
   inline-size: var(--ln-space-7);
   block-size: var(--ln-space-7);
-  place-items: center;
-  border: 1px solid var(--ln-color-accent-fill);
-  border-radius: var(--ln-radius-card);
-  background: var(--ln-color-accent-soft);
-  color: var(--ln-color-accent-on-soft);
-}
-
-.lantern-mark::after {
-  inline-size: 35%;
-  block-size: 55%;
-  border-inline: 2px solid currentColor;
-  content: '';
 }
 
 .workspace__document {

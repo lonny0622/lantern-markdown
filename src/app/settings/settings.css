@@ -35,6 +35,36 @@
   margin: 0;
 }
 
+.about-panel {
+  display: grid;
+  gap: var(--ln-space-4);
+  max-inline-size: 42ch;
+  padding-block: var(--ln-space-2);
+  line-height: var(--ln-type-ui-body-line-height);
+}
+
+.about-panel__identity {
+  display: flex;
+  align-items: center;
+  gap: var(--ln-space-3);
+}
+
+.about-panel__identity img {
+  inline-size: var(--ln-space-7);
+  block-size: var(--ln-space-7);
+}
+
+.about-panel__identity h2 {
+  margin: 0;
+  color: var(--ln-color-text-heading);
+  font-size: var(--ln-type-ui-title-size);
+}
+
+.about-panel__version {
+  color: var(--ln-color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
 .settings-content__navigation {
   display: flex;
   flex-direction: column;

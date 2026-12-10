@@ -1,8 +1,8 @@
-# 灯下 Markdown
+# Lantern
 
-灯下是面向 macOS 和 Windows 的本地 Markdown 编辑器。首版采用单栏就地编辑，支持打开文件夹、左侧文件树、右侧文档大纲、源码视图、多标签、草稿恢复和可选的段落双语阅读。
+Lantern 是一款面向 macOS 和 Windows 的本地 Markdown 编辑器。首版支持所见即所得编辑、源码视图、文件树、文档大纲、多标签、草稿恢复，以及可选的逐段双语阅读。
 
-M0 提供可启动的桌面空工作区、侧栏布局及外观设置。[文档索引](docs/README.md)提供技术选型、模块架构、编码规范和文档维护规则的入口。
+[文档索引](docs/README.md)提供技术选型、模块架构、编码规范、文档维护和各平台验收记录的入口。
 
 界面实现从[设计导出说明](design/README.md)、[工作区画板](design/Workspace.dc.html)和[设计令牌画板](design/Tokens.dc.html)入手。功能行为与实施顺序见[首版规格](docs/01-architecture/20261208-desktop-editor-spec.md#delivery)。
 
@@ -23,7 +23,9 @@ npm run tauri -- dev
 
 ```sh
 npm run check
-APPLE_SIGNING_IDENTITY=- npm run tauri -- build --debug --bundles app
+APPLE_SIGNING_IDENTITY=- npm run tauri -- build --bundles app,dmg
 ```
 
-第二条命令在 macOS 生成本机调试用的 `src-tauri/target/debug/bundle/macos/灯下 Markdown Dev.app`。`npm run build` 生成 Web 资源，构建与启动都会从令牌清单生成样式。开发期间修改令牌后可运行 `npm run tokens` 刷新生成结果。
+macOS 本机签名包输出到 `src-tauri/target/release/bundle/`。Apple Silicon 构建生成 `macos/Lantern.app` 和 `dmg/Lantern_1.0.0_aarch64.dmg`。设置中的「关于」显示版本和产品简介，macOS 的 Lantern 菜单也会打开该页面。版本由 `package.json` 提供给 Tauri 和关于页。
+
+`npm run build` 生成 Web 资源，构建与启动都会从令牌清单生成样式。

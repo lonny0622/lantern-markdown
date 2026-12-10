@@ -12,6 +12,8 @@ const DOCUMENT_MENU: &str = "document-menu";
 const EDIT_MENU: &str = "edit-menu";
 const CLOSE_TAB: &str = "close-tab";
 const OPEN_SETTINGS: &str = "open-settings";
+#[cfg(target_os = "macos")]
+const OPEN_ABOUT: &str = "open-about";
 
 type MenuAction = (&'static str, &'static str, fn(&NativeMessages) -> &str);
 
@@ -88,7 +90,7 @@ pub(super) fn build(app: &AppHandle<Wry>, locale: Locale) -> tauri::Result<Menu<
                 app.package_info().name.clone(),
                 true,
                 &[
-                    &PredefinedMenuItem::about(app, Some(&text.about), None)?,
+                    &MenuItem::with_id(app, OPEN_ABOUT, &text.about, true, None::<&str>)?,
                     &PredefinedMenuItem::services(app, Some(&text.services))?,
                     &PredefinedMenuItem::separator(app)?,
                     &PredefinedMenuItem::hide(app, Some(&text.hide))?,
@@ -135,6 +137,14 @@ pub(super) fn update_window_actions(app: &AppHandle<Wry>, settings_focused: bool
 
 pub(super) fn dispatch(app: &AppHandle<Wry>, event: tauri::menu::MenuEvent) {
     let id = event.id().as_ref();
+    #[cfg(target_os = "macos")]
+    if id == OPEN_ABOUT {
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move {
+            let _ = super::settings::open_settings(app, super::settings::SettingsPage::About).await;
+        });
+        return;
+    }
     if let Some(window) = app
         .get_webview_window(super::settings::LABEL)
         .filter(|window| window.is_focused().unwrap_or(false))

@@ -191,6 +191,7 @@
 - Apple Silicon 本机开发包以 `66fc3ac`、锁文件及本阶段的打包配置变更构建。`APPLE_SIGNING_IDENTITY=- npm run tauri -- build --bundles app` 生成 `0.1.0` 的 `灯下 Markdown Dev.app` 和标识 `com.lantern.markdown.dev`。安装包声明与 arm64 二进制的最低加载版本均为 macOS `11.0`。首版兼容范围仍需在目标系统与 WebKit 上实测。
 - 生成 `lantern-markdown-0.1.0-macos-arm64-dev.zip`，约 5.02 MiB，解压后 `.app` 约 14.76 MiB。原包和解压包均通过 `codesign --verify --deep --strict`，可执行文件字节一致。已核对包内对 `.md`、`.markdown`、`.mdown` 和 `.mkd` 的编辑器关联声明。
 - 发行前继续核对安装、升级、系统打开文件、卸载、正式签名与公证。M4 评审留下的设置跨实例写入、宿主侧发送授权及真机脚本可复现性归入发行验收。Windows 暂缓。
+- Lantern 1.0.0 的 Apple Silicon 本机包通过完整项目检查。使用 `APPLE_SIGNING_IDENTITY=- npm run tauri -- build --bundles app,dmg` 生成 `Lantern.app`（约 16.01 MiB）和 `Lantern_1.0.0_aarch64.dmg`（约 5.96 MiB）。验证镜像校验和、挂载后的应用签名、图标、版本及 Markdown 文件关联。正式签名、公证和 Windows 安装验收仍归入本节的发行清单。
 
 <a id="visual-refresh"></a>
 ### 7.4 v2 视觉更新
@@ -329,11 +330,20 @@
 - [x] 在 macOS WKWebView 用 `rn_launcher` 当前待办文档的更新记录复测。正文宽度为 860 px 时，日期列从 95 px 调整到 107 px，五条日期由两行变为一行。380 px 窗口下日期仍完整显示，列较多时横向滚动仅出现在表格内。
 - [x] 用最终包资源在浅色常规窗口和深色窄窗验证短中文、行内代码、长内容折行、安全 HTML 表格、编辑后的重排、插列、撤销重做与 Markdown 保存。
 
+<a id="lantern-first-release"></a>
+### 7.19 Lantern 1.0.0
+
+- [x] 应用显示名统一为 Lantern，保留现有运行标识并沿用已有配置目录。采纳新版图标，同步图标源文件、应用包资源、欢迎页与设计画板。
+- [x] 添加「关于 Lantern」设置分类和 macOS 应用菜单入口。用生产前端资源在本机 WKWebView 验证图标、版本、浅色与深色及中英文切换，并覆盖设置首次打开及已有设置窗口接收「关于」导航事件。
+
+首版安装验证记录沿用 [M5](#m5)。
+
 <a id="update-log"></a>
 ## 八. 更新记录
 
 | 日期 | 变更摘要 | 关联模块 / 说明 |
 | --- | --- | --- |
+| 2026-12-10 | 统一 Lantern 品牌、图标、关于页及 1.0.0 版本 | [Lantern 1.0.0](#lantern-first-release) |
 | 2026-12-10 | 优化表格短文本列宽，并复测长文本与窄窗 | [表格短文本与自适应列宽](#adaptive-table-columns) |
 | 2026-12-10 | 接入可视 Markdown 链接地址编辑与原文保存回归 | [可视链接地址编辑](#edit-link-address) |
 | 2026-12-10 | 限制大文档视图缓存并复测热切、内存、编辑和撤销 | [多个大文档的切换和内存](#large-document-tab-switching) |

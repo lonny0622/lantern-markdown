@@ -59,7 +59,7 @@ final class PinyinCheck: NSObject, WKNavigationDelegate {
     }
 
     func start(url: URL) {
-        window.title = "灯下 Markdown 拼音回归"
+        window.title = "Lantern 拼音回归"
         window.contentView = view
         window.center()
         NSApp.activate()

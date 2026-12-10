@@ -73,7 +73,7 @@ export interface LocalePreferences {
   onLocaleChange?(listener: (locale: Locale) => void): Promise<() => void>;
 }
 
-const SETTINGS_PAGES = ['appearance', 'translation'] as const;
+const SETTINGS_PAGES = ['appearance', 'translation', 'about'] as const;
 export type SettingsPage = (typeof SETTINGS_PAGES)[number];
 
 export function isSettingsPage(value: unknown): value is SettingsPage {

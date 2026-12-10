@@ -2,7 +2,7 @@
 
 fn main() {
     if let Err(error) = lantern_markdown::run() {
-        eprintln!("启动灯下 Markdown 失败: {error}");
+        eprintln!("启动 Lantern 失败: {error}");
         std::process::exit(1);
     }
 }

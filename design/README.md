@@ -1,4 +1,4 @@
-# Lantern Markdown — Phase 1 — entire project
+# Lantern — Phase 1 design
 
 This project’s pages, files, and uploads as this browser tab had them at export.
 Anything left out is listed below.
@@ -6,6 +6,7 @@ Anything left out is listed below.
 ## Contents
 
 - `AppIcon.dc.html`
+- `app-icon/` — [Lantern app icon sources and exports](app-icon/README.md)
 - `BilingualConsent.dc.html`
 - `BilingualDone.dc.html`
 - `BilingualFailed.dc.html`
@@ -22,6 +23,7 @@ Anything left out is listed below.
 - `Main.dc.html`
 - `MermaidReference.dc.html`
 - `NoHeadings.dc.html`
+- `PrefsAbout.dc.html`
 - `PrefsAppearance.dc.html`
 - `PrefsFailed.dc.html`
 - `PrefsKeyRemove.dc.html`

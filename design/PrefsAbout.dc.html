@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Lantern Settings · About</title>
+  <script src="./_runtime/react.js"></script>
+  <script src="./_runtime/react-dom.js"></script>
+  <script src="./_runtime/support.js"></script>
+</head>
+<body>
+  <x-dc>
+    <helmet>
+      <style>
+        body { margin: 0; background: #f6f5f4; }
+        .about-board { display: grid; width: 880px; height: 640px; place-items: center; color: #1d1d1f; font: 14px/1.5 -apple-system, "Segoe UI", system-ui, sans-serif; }
+        .about-settings { width: 700px; height: 500px; overflow: hidden; border: 1px solid #d9d9dc; border-radius: 12px; background: #fff; box-shadow: 0 16px 44px #0002; }
+        .about-settings__titlebar { padding: 7px 16px; border-bottom: 1px solid #e5e5e7; text-align: center; font-weight: 600; }
+        .about-settings__content { display: grid; height: calc(100% - 36px); grid-template-columns: 168px minmax(0, 1fr); }
+        .about-settings nav { display: flex; flex-direction: column; gap: 4px; padding: 16px 8px; border-inline-end: 1px solid #e5e5e7; background: #f3f3f5; }
+        .about-settings nav a { padding: 6px 12px; border-radius: 8px; color: inherit; text-decoration: none; }
+        .about-settings nav a[aria-current="page"] { background: #0066cc; color: #fff; }
+        .about-settings section { padding: 16px; }
+        .about-settings h1 { margin: 0 0 16px; padding-bottom: 8px; border-bottom: 1px solid #e5e5e7; font-size: 16px; }
+        .about-settings__identity { display: flex; align-items: center; gap: 12px; }
+        .about-settings__identity strong { font-size: 16px; }
+        .about-settings__version { color: #5c5c62; }
+        .about-settings p { max-width: 42ch; margin: 16px 0 0; }
+      </style>
+    </helmet>
+    <main class="about-board">
+      <div class="about-settings">
+        <div class="about-settings__titlebar">Lantern · Settings</div>
+        <div class="about-settings__content">
+          <nav aria-label="Settings categories">
+            <a href="./PrefsAppearance.dc.html">Appearance</a>
+            <a href="./PrefsTranslation.dc.html">Translation</a>
+            <a href="./PrefsAbout.dc.html" aria-current="page">About</a>
+          </nav>
+          <section aria-labelledby="about-heading">
+            <h1 id="about-heading">About Lantern</h1>
+            <div class="about-settings__identity">
+              <img src="./app-icon/apple/macOS/Default.png" width="48" height="48" alt="">
+              <div>
+                <strong>Lantern</strong>
+                <div class="about-settings__version">Version 1.0.0</div>
+              </div>
+            </div>
+            <p>Lantern is a local Markdown editor for macOS and Windows. Edit documents in place, organize them with folders and tabs, recover drafts, and turn on paragraph-by-paragraph translation for bilingual reading.</p>
+          </section>
+        </div>
+      </div>
+    </main>
+  </x-dc>
+</body>
+</html>

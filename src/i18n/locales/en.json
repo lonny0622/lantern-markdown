@@ -1,6 +1,6 @@
 {
   "common": {
-    "appName": "Lantern Markdown",
+    "appName": "Lantern",
     "retry": "Retry",
     "cancel": "Cancel",
     "save": "Save",
@@ -17,8 +17,8 @@
     "unsaved": "Unsaved"
   },
   "workspace": {
-    "starting": "Starting Lantern Markdown. If this screen stays open, close the window and try again.",
-    "startupFailed": "Lantern Markdown couldn't start. Close the window and try again.",
+    "starting": "Starting Lantern. If this screen stays open, close the window and try again.",
+    "startupFailed": "Lantern couldn't start. Close the window and try again.",
     "restoring": "Restoring workspace…",
     "openSample": "Open Sample",
     "restoredDraft": "Recovered draft",
@@ -181,6 +181,10 @@
     "deleteTable": "Delete Table"
   },
   "settings": {
+    "about": "About",
+    "aboutTitle": "About Lantern",
+    "aboutVersion": "Version {{version}}",
+    "aboutDescription": "Lantern is a local Markdown editor for macOS and Windows. Edit documents in place, organize them with folders and tabs, recover drafts, and turn on paragraph-by-paragraph translation for bilingual reading.",
     "appearance": "Appearance",
     "appearanceTitle": "Appearance Settings",
     "translation": "Translation",
@@ -281,7 +285,7 @@
     "closeTab": "Close Tab",
     "closeSettings": "Close Settings Window",
     "settings": "Settings…",
-    "settingsTitle": "Lantern Markdown · Settings",
+    "settingsTitle": "Lantern · Settings",
     "undo": "Undo",
     "redo": "Redo",
     "cut": "Cut",
@@ -291,10 +295,10 @@
     "minimize": "Minimize",
     "maximize": "Zoom",
     "closeWindow": "Close Window",
-    "quit": "Quit Lantern Markdown",
-    "about": "About Lantern Markdown",
+    "quit": "Quit Lantern",
+    "about": "About Lantern",
     "services": "Services",
-    "hide": "Hide Lantern Markdown",
+    "hide": "Hide Lantern",
     "hideOthers": "Hide Others",
     "pickDocuments": "Open Markdown",
     "pickDocumentTypes": "Markdown or Text",

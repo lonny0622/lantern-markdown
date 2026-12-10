@@ -1,0 +1,7 @@
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" fill="none" xmlns="http://www.w3.org/2000/svg">
+<defs><clipPath id="lanternmarkdown-clip"><rect width="1024" height="1024" rx="224"/></clipPath></defs>
+<g clip-path="url(#lanternmarkdown-clip)"><rect width="1024" height="1024" fill="#FFFFFF"/>
+<path d="M268.0 198.0 L500.0 198.0 A110 110 0 0 1 610.0 308.0 L610.0 308.0 A110 110 0 0 1 500.0 418.0 L268.0 418.0 A54 54 0 0 1 214.0 364.0 L214.0 252.0 A54 54 0 0 1 268.0 198.0 Z" fill="#9D5CFF"/>
+<path d="M274.0 356.0 L678.0 356.0 A156 156 0 0 1 834.0 512.0 L834.0 512.0 A156 156 0 0 1 678.0 668.0 L274.0 668.0 A60 60 0 0 1 214.0 608.0 L214.0 416.0 A60 60 0 0 1 274.0 356.0 Z" fill="#00D8F0"/>
+<path d="M268.0 606.0 L580.0 606.0 A110 110 0 0 1 690.0 716.0 L690.0 716.0 A110 110 0 0 1 580.0 826.0 L268.0 826.0 A54 54 0 0 1 214.0 772.0 L214.0 660.0 A54 54 0 0 1 268.0 606.0 Z" fill="#1A5EFF"/></g>
+</svg>

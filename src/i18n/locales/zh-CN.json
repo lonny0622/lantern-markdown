@@ -1,6 +1,6 @@
 {
   "common": {
-    "appName": "灯下 Markdown",
+    "appName": "Lantern",
     "retry": "重试",
     "cancel": "取消",
     "save": "保存",
@@ -17,8 +17,8 @@
     "unsaved": "未保存"
   },
   "workspace": {
-    "starting": "正在启动灯下 Markdown。如果此画面持续显示，请关闭窗口后重试。",
-    "startupFailed": "灯下 Markdown 未能完成启动。请关闭窗口后重试。",
+    "starting": "正在启动Lantern。如果此画面持续显示，请关闭窗口后重试。",
+    "startupFailed": "Lantern 未能完成启动。请关闭窗口后重试。",
     "restoring": "正在恢复工作区…",
     "openSample": "打开样例",
     "restoredDraft": "已恢复草稿",
@@ -181,6 +181,10 @@
     "deleteTable": "删除表格"
   },
   "settings": {
+    "about": "关于",
+    "aboutTitle": "关于 Lantern",
+    "aboutVersion": "版本 {{version}}",
+    "aboutDescription": "Lantern 是一款面向 macOS 和 Windows 的本地 Markdown 编辑器。支持所见即所得编辑、文件夹和多标签管理、草稿恢复，以及可选的逐段双语阅读。",
     "appearance": "外观",
     "appearanceTitle": "外观设置",
     "translation": "翻译",
@@ -281,7 +285,7 @@
     "closeTab": "关闭标签",
     "closeSettings": "关闭设置窗口",
     "settings": "设置…",
-    "settingsTitle": "灯下 Markdown · 设置",
+    "settingsTitle": "Lantern · 设置",
     "undo": "撤销",
     "redo": "重做",
     "cut": "剪切",
@@ -291,10 +295,10 @@
     "minimize": "最小化",
     "maximize": "缩放",
     "closeWindow": "关闭窗口",
-    "quit": "退出灯下 Markdown",
-    "about": "关于灯下 Markdown",
+    "quit": "退出Lantern",
+    "about": "关于Lantern",
     "services": "服务",
-    "hide": "隐藏灯下 Markdown",
+    "hide": "隐藏Lantern",
     "hideOthers": "隐藏其他",
     "pickDocuments": "打开 Markdown",
     "pickDocumentTypes": "Markdown 或文本",

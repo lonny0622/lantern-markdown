@@ -4,7 +4,7 @@
 | --- | --- | --- | --- |
 | 现行，自动检查已接入 | `src/`、`src-tauri/`、`tests/` 和项目配置 | 2026-12-08 | 2026-12-08 |
 
-本规范用于灯下 Markdown 的 TypeScript、React 和 Rust 新代码及重构。功能行为查[首版规格](../01-architecture/20261208-desktop-editor-spec.md)，目录归属与模块依赖查[模块架构](../01-architecture/20261208-module-architecture.md)。格式化由工具统一，逻辑和模块边界由测试与评审核对。
+本规范用于Lantern 的 TypeScript、React 和 Rust 新代码及重构。功能行为查[首版规格](../01-architecture/20261208-desktop-editor-spec.md)，目录归属与模块依赖查[模块架构](../01-architecture/20261208-module-architecture.md)。格式化由工具统一，逻辑和模块边界由测试与评审核对。
 
 <a id="readability"></a>
 ## 一. 可读性与控制流

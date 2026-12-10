@@ -6,10 +6,17 @@ import type { SettingsPage, TranslationGateway } from '../../platform/contract';
 import { Button, Icon } from '../../ui/primitives';
 import type { Appearance } from '../appearance';
 import type { Localization } from '../localization';
+import { AboutPanel } from './about';
 import { AppearancePanel } from './appearance';
 import { InterfaceLanguage } from './interface-language';
 
 import './settings.css';
+
+const PAGE_TITLES = {
+  appearance: 'settings.appearanceTitle',
+  translation: 'settings.translationTitle',
+  about: 'settings.aboutTitle',
+} as const satisfies Record<SettingsPage, string>;
 
 export interface SettingsContentProps {
   page: SettingsPage;
@@ -36,7 +43,7 @@ export function SettingsContent({
   const theme = useSyncExternalStore(appearance.subscribe, appearance.getSnapshot);
   const translation = useTranslationSettings(gateway);
   const body = useRef<HTMLDivElement>(null);
-  const showTranslation = page === 'translation' && !!gateway;
+  const currentPage = page === 'translation' && !gateway ? 'appearance' : page;
 
   useLayoutEffect(() => {
     if (body.current) body.current.scrollTop = 0;
@@ -47,7 +54,7 @@ export function SettingsContent({
       <nav className="settings-content__navigation" aria-label={t('settings.categories')}>
         <Button
           disabled={busy}
-          aria-current={!showTranslation ? 'page' : undefined}
+          aria-current={currentPage === 'appearance' ? 'page' : undefined}
           onClick={() => selectPage('appearance')}
         >
           <Icon name="settings" /> {t('settings.appearance')}
@@ -55,18 +62,23 @@ export function SettingsContent({
         {gateway && (
           <Button
             disabled={busy}
-            aria-current={showTranslation ? 'page' : undefined}
+            aria-current={currentPage === 'translation' ? 'page' : undefined}
             onClick={() => selectPage('translation')}
           >
             <Icon name="translate" /> {t('settings.translation')}
           </Button>
         )}
+        <Button
+          disabled={busy}
+          aria-current={currentPage === 'about' ? 'page' : undefined}
+          onClick={() => selectPage('about')}
+        >
+          <Icon name="info" /> {t('settings.about')}
+        </Button>
       </nav>
       <section className="settings-content__section" aria-labelledby="settings-title">
         <header>
-          <h1 id="settings-title">
-            {showTranslation ? t('settings.translationTitle') : t('settings.appearanceTitle')}
-          </h1>
+          <h1 id="settings-title">{t(PAGE_TITLES[currentPage])}</h1>
           {inDialog && (
             <form method="dialog">
               <Button type="submit" disabled={busy}>
@@ -76,12 +88,12 @@ export function SettingsContent({
           )}
         </header>
         <div ref={body} className="settings-content__body">
-          <div hidden={showTranslation}>
+          <div hidden={currentPage !== 'appearance'}>
             <InterfaceLanguage localization={localization} />
             <AppearancePanel appearance={appearance} state={theme} />
           </div>
           {gateway && (
-            <div hidden={!showTranslation}>
+            <div hidden={currentPage !== 'translation'}>
               <TranslationSettingsPanel
                 key={translation.settings ? 'ready' : 'reading'}
                 gateway={gateway}
@@ -93,6 +105,7 @@ export function SettingsContent({
               />
             </div>
           )}
+          {currentPage === 'about' && <AboutPanel />}
         </div>
       </section>
     </div>

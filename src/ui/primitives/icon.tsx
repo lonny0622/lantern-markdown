@@ -22,6 +22,7 @@ const paths = {
   eye: 'M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12Z M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z',
   type: 'M5 19l6-14h2l6 14 M8 14h8',
   check: 'm5 12 5 5 9-10',
+  info: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z M12 11v5 M12 8h.01',
   warning: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z M12 8v4 M12 16h.01',
 } satisfies Record<string, string>;
 

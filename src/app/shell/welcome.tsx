@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import appIcon from '../../../src-tauri/icons/icon.png';
 import { renderMessage, type UiMessage } from '../../i18n';
 import { RecentFiles } from '../../features/documents';
 import type { DocumentFiles } from '../../platform/contract';
@@ -30,7 +31,7 @@ export function Welcome({
   const { t } = useTranslation();
   return (
     <section className="empty-workspace" aria-labelledby="workspace-title">
-      <span className="lantern-mark" aria-hidden="true" />
+      <img className="lantern-mark" src={appIcon} alt="" />
       <h1 id="workspace-title">{t('common.appName')}</h1>
       {starting ? (
         <p role="status">{t('workspace.restoring')}</p>

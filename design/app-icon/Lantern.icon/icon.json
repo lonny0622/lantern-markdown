@@ -1,0 +1,98 @@
+{
+  "color-space-for-untagged-svg-colors": "display-p3",
+  "fill": {
+    "solid": "extended-gray:1.00000,1.00000"
+  },
+  "groups": [
+    {
+      "blend-mode": "normal",
+      "hidden": false,
+      "layers": [
+        {
+          "image-name": "03-tier-bottom.svg",
+          "name": "tier bottom",
+          "position": {
+            "scale": 1,
+            "translation-in-points": [
+              0,
+              0
+            ]
+          },
+          "blend-mode": "multiply",
+          "blend-mode-specializations": [
+            {
+              "value": "multiply"
+            },
+            {
+              "appearance": "dark",
+              "value": "screen"
+            },
+            {
+              "appearance": "tinted",
+              "value": "normal"
+            }
+          ]
+        },
+        {
+          "image-name": "02-tier-mid.svg",
+          "name": "tier mid",
+          "position": {
+            "scale": 1,
+            "translation-in-points": [
+              0,
+              0
+            ]
+          },
+          "blend-mode": "multiply",
+          "blend-mode-specializations": [
+            {
+              "value": "multiply"
+            },
+            {
+              "appearance": "dark",
+              "value": "screen"
+            },
+            {
+              "appearance": "tinted",
+              "value": "normal"
+            }
+          ]
+        },
+        {
+          "image-name": "01-tier-top.svg",
+          "name": "tier top",
+          "position": {
+            "scale": 1,
+            "translation-in-points": [
+              0,
+              0
+            ]
+          }
+        }
+      ],
+      "lighting": "individual",
+      "name": "lanternmarkdown",
+      "position": {
+        "scale": 1,
+        "translation-in-points": [
+          0,
+          0
+        ]
+      },
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.22
+      },
+      "translucency": {
+        "enabled": true,
+        "value": 0.14
+      }
+    }
+  ],
+  "supported-platforms": {
+    "circles": [
+      "watchOS"
+    ],
+    "squares": "shared"
+  }
+}

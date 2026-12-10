@@ -16,6 +16,7 @@ pub(super) enum SettingsPage {
     #[default]
     Appearance,
     Translation,
+    About,
 }
 
 #[derive(Default)]
@@ -27,12 +28,9 @@ fn unavailable(error: tauri::Error) -> DesktopError {
 }
 
 #[tauri::command]
-pub(super) async fn open_settings(
-    app: AppHandle,
-    state: State<'_, SettingsWindow>,
-    page: SettingsPage,
-) -> Result<(), DesktopError> {
+pub(super) async fn open_settings(app: AppHandle, page: SettingsPage) -> Result<(), DesktopError> {
     // 同一标签只允许一个实例，连续请求保留最后选择的分类。
+    let state = app.state::<SettingsWindow>();
     let mut current_page = state.0.lock().await;
     *current_page = page;
     if let Some(window) = app.get_webview_window(LABEL) {

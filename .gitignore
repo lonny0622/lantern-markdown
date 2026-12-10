@@ -1,4 +1,5 @@
 .DS_Store
+/design/app-icon/tmp/
 /node_modules/
 /dist/
 /src-tauri/target/
