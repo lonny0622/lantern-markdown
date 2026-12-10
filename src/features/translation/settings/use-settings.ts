@@ -15,19 +15,40 @@ export function useTranslationSettings(gateway: TranslationGateway | null) {
   useEffect(() => {
     if (!gateway) return;
     let active = true;
-    void gateway.getSettings().then(
-      (loaded) => {
-        if (active) {
-          setSettings(loaded);
-          setError(null);
-        }
-      },
-      (reason) => {
-        if (active) setError(toDesktopError(reason));
-      },
-    );
+    let receivedUpdate = false;
+    let stop: (() => void) | undefined;
+
+    function apply(loaded: TranslationSettings) {
+      if (!active) return;
+      setSettings(loaded);
+      setError(null);
+    }
+
+    async function watchSettings() {
+      try {
+        stop = await gateway?.onSettingsChange?.((loaded) => {
+          receivedUpdate = true;
+          apply(loaded);
+        });
+      } catch (reason) {
+        console.error(reason);
+      }
+      if (!active) {
+        stop?.();
+        return;
+      }
+      try {
+        const loaded = await gateway?.getSettings();
+        if (loaded && !receivedUpdate) apply(loaded);
+      } catch (reason) {
+        if (active && !receivedUpdate) setError(toDesktopError(reason));
+      }
+    }
+
+    void watchSettings();
     return () => {
       active = false;
+      stop?.();
     };
   }, [gateway, attempt]);
 

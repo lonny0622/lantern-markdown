@@ -11,9 +11,12 @@ export interface TranslationParagraph {
   text: string;
 }
 
-export interface ParagraphTranslation extends TranslationParagraph {
-  translation: string;
-}
+export type ParagraphTranslation = TranslationParagraph &
+  (
+    | { status: 'pending'; retrying: boolean }
+    | { status: 'ready'; translation: string }
+    | { status: 'failed'; message: string; retry?: () => void }
+  );
 
 export interface EditorSnapshot {
   markdown: string;

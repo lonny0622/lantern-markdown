@@ -1,4 +1,4 @@
-use tauri::State;
+use tauri::{AppHandle, Emitter, State};
 
 use crate::{
     contracts::{
@@ -20,10 +20,15 @@ pub(crate) async fn get_translation_settings(
 
 #[tauri::command]
 pub(crate) async fn save_translation_settings(
+    app: AppHandle,
     service: State<'_, TranslationService>,
     input: TranslationSettingsInput,
 ) -> Result<TranslationSettings, DesktopError> {
-    service.save_settings(input).await
+    let settings = service.save_settings(input).await?;
+    if let Err(error) = app.emit_to("main", "translation-settings-changed", &settings) {
+        eprintln!("同步翻译偏好失败: {error}");
+    }
+    Ok(settings)
 }
 
 #[tauri::command]

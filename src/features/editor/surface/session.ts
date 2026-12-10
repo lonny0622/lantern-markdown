@@ -21,6 +21,7 @@ export function createEditorSession(
   offset: number,
   preferredMode: EditorMode | null,
   onEdit: OnEdit,
+  copyText: (text: string) => Promise<void>,
   recovery?: VisualRecovery,
 ) {
   const initial: EditorSnapshot = {
@@ -80,11 +81,17 @@ export function createEditorSession(
         }
         if (disposed) return null;
 
-        const instance = await mountEditor(next, elements, snapshot, () => {
-          if (disposed || !active || mode !== next) return;
-          editRevision += 1;
-          onEdit();
-        });
+        const instance = await mountEditor(
+          next,
+          elements,
+          snapshot,
+          () => {
+            if (disposed || !active || mode !== next) return;
+            editRevision += 1;
+            onEdit();
+          },
+          copyText,
+        );
         if (disposed || !canActivate()) {
           await instance.destroy();
           if (!disposed) throw new Error('document-changed-during-switch');
@@ -209,10 +216,11 @@ async function mountEditor(
   elements: SurfaceElements,
   snapshot: EditorSnapshot,
   onEdit: OnEdit,
+  copyText: (text: string) => Promise<void>,
 ): Promise<EditorInstance> {
   if (mode === 'visual') {
     const { createVisualEditor } = await import('./visual');
-    return createVisualEditor(elements.visual, snapshot, onEdit);
+    return createVisualEditor(elements.visual, snapshot, onEdit, copyText);
   }
   const { createSourceEditor } = await import('./source');
   return createSourceEditor(elements.source, snapshot, onEdit);

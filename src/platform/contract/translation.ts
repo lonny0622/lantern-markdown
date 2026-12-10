@@ -22,6 +22,7 @@ export interface TranslationRequest {
 
 export interface TranslationGateway {
   getSettings(): Promise<TranslationSettings>;
+  onSettingsChange?(listener: (settings: TranslationSettings) => void): Promise<() => void>;
   saveSettings(input: TranslationSettingsInput): Promise<TranslationSettings>;
   testSettings(input: TranslationSettingsInput): Promise<{ sample: string }>;
   translate(input: TranslationRequest): Promise<{ requestId: string; translation: string }>;

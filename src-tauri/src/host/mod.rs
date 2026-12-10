@@ -1,5 +1,6 @@
 mod lifecycle;
 mod menu;
+mod settings;
 
 use std::{
     sync::{
@@ -24,6 +25,7 @@ pub(crate) fn run() -> tauri::Result<()> {
         .menu(menu::build)
         .on_menu_event(menu::dispatch)
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_clipboard_manager::init())
         .setup(|app| {
             let config = app.path().app_config_dir()?;
             let preferences = Arc::new(PreferencesStore::new(config.join("preferences.json")));
@@ -32,9 +34,12 @@ pub(crate) fn run() -> tauri::Result<()> {
                 &app.config().identifier,
             ));
             app.manage(preferences);
-            app.manage(Arc::new(Documents::default()));
+            app.manage(Arc::new(Documents::with_history(
+                config.join("recent-files.json"),
+            )));
             app.manage(Arc::new(Folders::default()));
             app.manage(Arc::new(Workspace::new(config)?));
+            app.manage(settings::SettingsWindow::default());
             lifecycle::setup(app.handle());
 
             let shown = Arc::new(AtomicBool::new(false));
@@ -56,9 +61,17 @@ pub(crate) fn run() -> tauri::Result<()> {
             commands::get_theme,
             commands::set_theme,
             commands::show_workspace,
+            settings::open_settings,
+            settings::read_settings_page,
+            settings::show_settings,
+            settings::close_settings,
+            commands::documents::copy_text,
             commands::documents::choose_files,
             commands::documents::choose_folders,
             commands::documents::list_folder,
+            commands::documents::search_folders,
+            commands::documents::recent_files,
+            commands::documents::open_recent_file,
             commands::documents::open_folder_file,
             commands::documents::take_open_requests,
             commands::documents::read_file,

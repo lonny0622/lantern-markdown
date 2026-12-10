@@ -6,7 +6,7 @@ use std::sync::{
     Arc,
 };
 
-use tauri::{State, WebviewWindow};
+use tauri::{AppHandle, Emitter, State, WebviewWindow};
 
 use crate::{
     contracts::{DesktopError, ErrorCode, Theme},
@@ -41,10 +41,15 @@ pub(crate) async fn get_theme(
 
 #[tauri::command]
 pub(crate) async fn set_theme(
+    app: AppHandle,
     store: State<'_, Arc<PreferencesStore>>,
     theme: Theme,
 ) -> Result<(), DesktopError> {
-    with_preferences(Arc::clone(&store), move |store| store.set_theme(theme)).await
+    with_preferences(Arc::clone(&store), move |store| store.set_theme(theme)).await?;
+    if let Err(error) = app.emit_to("main", "appearance-changed", theme) {
+        eprintln!("同步外观偏好失败: {error}");
+    }
+    Ok(())
 }
 
 #[tauri::command]

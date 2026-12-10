@@ -48,19 +48,19 @@ export function AppearancePanel({ appearance, state }: AppearancePanelProps) {
               }
               key={value}
             >
-              <input
-                type="radio"
-                name="appearance"
-                value={value}
-                checked={state.choice === value}
-                onChange={() => appearance.select(value)}
-              />
               <span
                 className="appearance__sample"
                 data-preview-theme={value === 'system' ? state.effective : value}
                 aria-hidden="true"
               />
-              <span>
+              <span className="appearance__caption">
+                <input
+                  type="radio"
+                  name="appearance"
+                  value={value}
+                  checked={state.choice === value}
+                  onChange={() => appearance.select(value)}
+                />
                 <strong>{label}</strong>
                 <small>{description}</small>
               </span>

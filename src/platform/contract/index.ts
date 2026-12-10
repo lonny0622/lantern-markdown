@@ -56,13 +56,33 @@ export function toDesktopError(value: unknown): DesktopError {
 export interface AppearancePreferences {
   getTheme(): Promise<Theme>;
   setTheme(theme: Theme): Promise<void>;
+  onThemeChange?(listener: (theme: Theme) => void): Promise<() => void>;
+}
+
+const SETTINGS_PAGES = ['appearance', 'translation'] as const;
+export type SettingsPage = (typeof SETTINGS_PAGES)[number];
+
+export function isSettingsPage(value: unknown): value is SettingsPage {
+  return SETTINGS_PAGES.some((page) => value === page);
+}
+
+export interface DesktopSettingsWindow {
+  isSettingsWindow: boolean;
+  open(page: SettingsPage): Promise<void>;
+  readPage(): Promise<SettingsPage>;
+  onPageChange(listener: (page: SettingsPage) => void): Promise<() => void>;
+  show(): Promise<void>;
+  close(): Promise<void>;
 }
 
 export interface DesktopHost {
+  copyText(text: string): Promise<void>;
   onMenuCommand(listener: (command: WorkspaceCommand) => void): Promise<() => void>;
   appearance: AppearancePreferences;
   documents: DocumentFiles;
   translation: TranslationGateway | null;
+  settingsWindow?: DesktopSettingsWindow;
+  titleBarOverlay?: boolean;
   showWorkspace(): Promise<void>;
 }
 
@@ -113,6 +133,23 @@ export interface FolderEntry {
   displayPath: string;
   path: string[];
   directory: boolean;
+}
+
+export interface FolderSearchHit {
+  folderId: string;
+  entry: FolderEntry;
+}
+
+export interface FolderSearchResult {
+  hits: FolderSearchHit[];
+  truncated: boolean;
+  skipped: number;
+}
+
+export interface RecentFile {
+  id: string;
+  name: string;
+  displayPath: string;
 }
 
 export interface FolderTree {
@@ -217,6 +254,7 @@ const WORKSPACE_COMMANDS = [
   'save',
   'save-as',
   'close-tab',
+  'open-settings',
   'toggle-mode',
   'undo',
   'redo',
@@ -233,6 +271,9 @@ export interface DocumentFiles {
   onOpenRequests(listener: () => void): Promise<() => void>;
   chooseFolders(): Promise<OpenedFolders>;
   listFolder(folderId: string, path: string[]): Promise<FolderEntry[]>;
+  searchFolders(folderIds: string[], query: string): Promise<FolderSearchResult>;
+  listRecentFiles(): Promise<RecentFile[]>;
+  openRecentFile(id: string): Promise<FileSnapshot>;
   openFolderFile(folderId: string, path: string[]): Promise<FileSnapshot>;
   readFile(fileId: string): Promise<FileSnapshot>;
   openDocumentLink(

@@ -1,0 +1,50 @@
+.recent-files {
+  display: grid;
+  inline-size: 100%;
+  min-inline-size: 0;
+  gap: var(--ln-space-2);
+}
+
+.recent-files h2 {
+  margin: 0;
+  color: var(--ln-color-text-muted);
+  font-size: var(--ln-type-ui-label-size);
+  font-weight: var(--ln-type-ui-label-weight);
+}
+
+.recent-files p {
+  color: var(--ln-color-text-secondary);
+  font-size: var(--ln-type-ui-small-size);
+}
+
+.recent-files ul {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recent-files .button {
+  inline-size: 100%;
+  justify-content: start;
+  gap: var(--ln-space-2);
+  padding-block: var(--ln-space-1);
+  border-radius: var(--ln-radius-selection);
+  text-align: start;
+}
+
+.recent-files .button > span {
+  min-inline-size: 0;
+}
+
+.recent-files :is(strong, small) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.recent-files small {
+  color: var(--ln-color-text-muted);
+  font-size: var(--ln-type-ui-small-size);
+}

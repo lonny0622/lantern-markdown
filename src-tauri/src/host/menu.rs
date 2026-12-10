@@ -3,6 +3,11 @@ use tauri::{
     AppHandle, Emitter, Manager, Wry,
 };
 
+const DOCUMENT_MENU: &str = "document-menu";
+const EDIT_MENU: &str = "edit-menu";
+const CLOSE_TAB: &str = "close-tab";
+const OPEN_SETTINGS: &str = "open-settings";
+
 const ACTIONS: &[(&str, &str, &str)] = &[
     ("new-document", "新建文档", "CmdOrCtrl+N"),
     ("open-file", "打开文件…", "CmdOrCtrl+O"),
@@ -10,7 +15,8 @@ const ACTIONS: &[(&str, &str, &str)] = &[
     ("save", "保存", "CmdOrCtrl+S"),
     ("save-as", "另存为…", "CmdOrCtrl+Shift+S"),
     ("toggle-mode", "切换可视编辑与源码", "CmdOrCtrl+Shift+M"),
-    ("close-tab", "关闭标签", "CmdOrCtrl+W"),
+    (CLOSE_TAB, "关闭标签", "CmdOrCtrl+W"),
+    (OPEN_SETTINGS, "设置…", "CmdOrCtrl+,"),
 ];
 const HISTORY_ACTIONS: &[(&str, &str, &str)] = &[
     ("undo", "撤销", "CmdOrCtrl+Z"),
@@ -18,14 +24,14 @@ const HISTORY_ACTIONS: &[(&str, &str, &str)] = &[
 ];
 
 pub(super) fn build(app: &AppHandle<Wry>) -> tauri::Result<Menu<Wry>> {
-    let document = Submenu::new(app, "文档", true)?;
+    let document = Submenu::with_id(app, DOCUMENT_MENU, "文档", true)?;
     for &(id, name, shortcut) in ACTIONS {
         document.append(&MenuItem::with_id(app, id, name, true, Some(shortcut))?)?;
     }
     #[cfg(not(target_os = "macos"))]
     document.append(&PredefinedMenuItem::quit(app, None)?)?;
 
-    let edit = Submenu::new(app, "编辑", true)?;
+    let edit = Submenu::with_id(app, EDIT_MENU, "编辑", true)?;
     for &(id, name, shortcut) in HISTORY_ACTIONS {
         edit.append(&MenuItem::with_id(app, id, name, true, Some(shortcut))?)?;
     }
@@ -77,8 +83,46 @@ pub(super) fn build(app: &AppHandle<Wry>) -> tauri::Result<Menu<Wry>> {
     )
 }
 
+pub(super) fn update_window_actions(app: &AppHandle<Wry>, settings_focused: bool) {
+    let Some(menu) = app.menu() else { return };
+    for (submenu_id, actions) in [(DOCUMENT_MENU, ACTIONS), (EDIT_MENU, HISTORY_ACTIONS)] {
+        let Some(item) = menu.get(submenu_id) else {
+            continue;
+        };
+        let Some(submenu) = item.as_submenu() else {
+            continue;
+        };
+        for &(id, label, _) in actions {
+            let Some(item) = submenu.get(id) else {
+                continue;
+            };
+            let Some(action) = item.as_menuitem() else {
+                continue;
+            };
+            if id == CLOSE_TAB {
+                let _ = action.set_text(if settings_focused {
+                    "关闭设置窗口"
+                } else {
+                    label
+                });
+            } else if id != OPEN_SETTINGS {
+                let _ = action.set_enabled(!settings_focused);
+            }
+        }
+    }
+}
+
 pub(super) fn dispatch(app: &AppHandle<Wry>, event: tauri::menu::MenuEvent) {
     let id = event.id().as_ref();
+    if let Some(window) = app
+        .get_webview_window(super::settings::LABEL)
+        .filter(|window| window.is_focused().unwrap_or(false))
+    {
+        if matches!(id, "close-window" | CLOSE_TAB) {
+            let _ = window.close();
+        }
+        return;
+    }
     if id == "close-window" {
         if let Some(window) = app.get_webview_window("main") {
             let _ = window.close();

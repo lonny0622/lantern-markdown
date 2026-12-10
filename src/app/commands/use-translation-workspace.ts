@@ -10,6 +10,7 @@ import {
 import type { EditorSurfaceHandle } from '../../features/editor';
 import {
   createTranslationQueue,
+  describeTranslationError,
   useTranslationSettings,
   type TranslationScope,
 } from '../../features/translation';
@@ -29,6 +30,16 @@ interface Options {
   gateway: TranslationGateway | null;
   composing: boolean;
   getEditor(): EditorSurfaceHandle | null;
+  openSettings(): void;
+}
+
+interface EnabledTranslation {
+  version: string;
+  stopped: boolean;
+}
+
+interface TranslationConsent extends TranslationScope {
+  wordCount: number;
 }
 
 export function useTranslationWorkspace({
@@ -37,15 +48,28 @@ export function useTranslationWorkspace({
   gateway,
   composing,
   getEditor,
+  openSettings,
 }: Options) {
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [consent, setConsent] = useState<TranslationScope | null>(null);
-  const [enabledByTab, setEnabledByTab] = useState<ReadonlyMap<string, string>>(() => new Map());
+  const [consent, setConsent] = useState<TranslationConsent | null>(null);
+  const [approvedVersion, setApprovedVersion] = useState<string | null>(null);
+  const [enabledByTab, setEnabledByTab] = useState<ReadonlyMap<string, EnabledTranslation>>(
+    () => new Map(),
+  );
   const settingsState = useTranslationSettings(gateway);
   const { settings } = settingsState;
+  if (
+    consent &&
+    (consent.settingsVersion !== settings?.version ||
+      consent.tabId !== document?.tabId ||
+      consent.editorVersion !== document.editorVersion)
+  ) {
+    setConsent(null);
+  }
   const queue = useMemo(() => createTranslationQueue(gateway), [gateway]);
   const snapshot = useSyncExternalStore(queue.subscribe, queue.getSnapshot);
-  const enabled = !!settings && !!document && enabledByTab.get(document.tabId) === settings.version;
+  const tabSettings = document ? enabledByTab.get(document.tabId) : undefined;
+  const enabled = !!settings && tabSettings?.version === settings.version;
+  const stopped = enabled && tabSettings.stopped;
   const scope =
     enabled && document?.editorReady && document.mode === 'visual'
       ? {
@@ -65,16 +89,38 @@ export function useTranslationWorkspace({
 
   const synchronize = useEffectEvent(() => {
     const paragraphs = scope ? (getEditor()?.readTranslationParagraphs() ?? []) : [];
-    queue.synchronize(scope, paragraphs);
+    queue.synchronize(scope, paragraphs, { stopped });
     queue.resumePresentation();
   });
 
   useLayoutEffect(() => {
     if (!composing) synchronize();
-  }, [composing, document?.revision, scopeKey, queue]);
+  }, [composing, document?.revision, scopeKey, stopped, queue]);
 
   const present = useEffectEvent(() => {
-    getEditor()?.setParagraphTranslations(current?.translations ?? []);
+    getEditor()?.setParagraphTranslations(
+      current
+        ? [
+            ...current.translations,
+            ...current.translatingParagraphs,
+            ...current.failedParagraphs.map((paragraph) => ({
+              ...paragraph,
+              status: 'failed' as const,
+              message:
+                paragraph.canRetry && paragraph.error.code === 'rateLimited'
+                  ? '服务此前限制了请求频率，现在可以重试。'
+                  : describeTranslationError(paragraph.error),
+              retry:
+                paragraph.canRetry && !current.stopped && scope
+                  ? () => {
+                      getEditor()?.focus();
+                      queue.retryFailed(scope, paragraph.text);
+                    }
+                  : undefined,
+            })),
+          ]
+        : [],
+    );
   });
 
   useLayoutEffect(() => {
@@ -87,6 +133,17 @@ export function useTranslationWorkspace({
     queue.retainTabs(new Set(tabs.map((tab) => tab.tabId)));
   }, [queue, tabs]);
 
+  function enable(tabId: string, version: string) {
+    const openTabs = new Set(tabs.map((tab) => tab.tabId));
+    setEnabledByTab((previous) => {
+      const next = new Map(
+        [...previous].filter(([id, state]) => openTabs.has(id) && state.version === version),
+      );
+      next.set(tabId, { version, stopped: false });
+      return next;
+    });
+  }
+
   function toggle() {
     if (!document) return;
     if (enabled) {
@@ -98,17 +155,29 @@ export function useTranslationWorkspace({
       return;
     }
     if (!settings?.baseUrl || !settings.model) {
-      setSettingsOpen(true);
+      openSettings();
       return;
+    }
+    if (approvedVersion === settings.version) {
+      enable(document.tabId, settings.version);
+      return;
+    }
+    const segmenter = new Intl.Segmenter(undefined, { granularity: 'word' });
+    let wordCount = 0;
+    for (const { text } of getEditor()?.readTranslationParagraphs() ?? []) {
+      for (const segment of segmenter.segment(text)) {
+        if (segment.isWordLike) wordCount += 1;
+      }
     }
     setConsent({
       tabId: document.tabId,
       editorVersion: document.editorVersion,
       settingsVersion: settings.version,
+      wordCount,
     });
   }
 
-  function confirm() {
+  function confirm(rememberForSession: boolean) {
     if (
       !consent ||
       consent.settingsVersion !== settings?.version ||
@@ -116,28 +185,33 @@ export function useTranslationWorkspace({
       consent.editorVersion !== document.editorVersion
     )
       return;
-    const openTabs = new Set(tabs.map((tab) => tab.tabId));
+    if (rememberForSession) setApprovedVersion(settings.version);
+    enable(consent.tabId, settings.version);
+  }
+
+  function setStopped(stopped: boolean) {
+    if (!scope || composing) return;
     setEnabledByTab((previous) => {
-      const next = new Map(
-        [...previous].filter(([id, version]) => openTabs.has(id) && version === settings.version),
-      );
-      next.set(consent.tabId, settings.version);
+      if (previous.get(scope.tabId)?.version !== scope.settingsVersion) return previous;
+      const next = new Map(previous);
+      next.set(scope.tabId, { version: scope.settingsVersion, stopped });
       return next;
     });
   }
 
   return {
-    ...settingsState,
+    settings,
     enabled,
     current,
-    settingsOpen,
     consent,
     toggle,
     confirm,
-    openSettings: () => setSettingsOpen(true),
-    closeSettings: () => setSettingsOpen(false),
     closeConsent: () => setConsent(null),
     deferPresentation: queue.deferPresentation,
-    retryFailed: queue.retryFailed,
+    stop: () => setStopped(true),
+    resume: () => setStopped(false),
+    retryFailed: () => {
+      if (scope && !stopped) queue.retryFailed(scope);
+    },
   };
 }

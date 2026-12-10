@@ -1,5 +1,6 @@
 mod disk;
 pub(crate) mod links;
+mod recent;
 
 use std::{
     collections::HashMap,
@@ -9,7 +10,7 @@ use std::{
 };
 
 use crate::contracts::{
-    workspace::{ReplaceFileInput, SaveAsOutcome, SaveAsResult},
+    workspace::{RecentFile, ReplaceFileInput, Restoration, SaveAsOutcome, SaveAsResult},
     ErrorCode, FileSnapshot, SaveFileInput, SaveFileResult,
 };
 
@@ -24,6 +25,7 @@ pub(crate) struct OpenRequests(pub(crate) Mutex<Vec<PathBuf>>);
 pub(crate) struct Documents {
     registry: Mutex<FileRegistry>,
     replacements: Mutex<Replacements>,
+    recent: Option<recent::RecentFiles>,
 }
 
 #[derive(Default)]
@@ -71,14 +73,76 @@ impl FileRegistry {
 }
 
 impl Documents {
+    pub(crate) fn with_history(path: PathBuf) -> Self {
+        Self {
+            recent: Some(recent::RecentFiles::new(path)),
+            ..Self::default()
+        }
+    }
+
     pub(crate) fn open(&self, selected: &Path) -> Result<FileSnapshot, ErrorCode> {
         let path = fs::canonicalize(selected).map_err(map_io)?;
+        self.open_canonical(path)
+    }
+
+    fn open_canonical(&self, path: PathBuf) -> Result<FileSnapshot, ErrorCode> {
         let snapshot = snapshot(&path, String::new())?;
-        let id = self.authorize_path(path)?;
+        let id = self.authorize_path(path.clone())?;
+        self.remember(&path);
         Ok(FileSnapshot {
             file_id: id,
             ..snapshot
         })
+    }
+
+    pub(crate) fn recent_files(&self) -> Result<Vec<RecentFile>, ErrorCode> {
+        self.recent
+            .as_ref()
+            .ok_or(ErrorCode::StorageUnavailable)?
+            .list()
+    }
+
+    pub(crate) fn open_recent_file(&self, id: &str) -> Result<FileSnapshot, ErrorCode> {
+        let path = self
+            .recent
+            .as_ref()
+            .ok_or(ErrorCode::StorageUnavailable)?
+            .lookup(id)?;
+        if !path.is_absolute() || !is_markdown(&path) {
+            return Err(ErrorCode::NotAuthorized);
+        }
+        self.open_canonical(path)
+    }
+
+    pub(crate) fn seed_history(&self, restoration: &Restoration) {
+        let Some(recent) = &self.recent else { return };
+        let candidacy = |tab: &crate::contracts::workspace::RestoredTab| {
+            tab.file
+                .as_ref()
+                .and_then(|file| self.path(&file.file_id).ok())
+        };
+        let active = restoration
+            .tabs
+            .iter()
+            .find(|tab| Some(tab.tab_id.as_str()) == restoration.active_tab_id.as_deref());
+        let paths = active
+            .into_iter()
+            .filter_map(candidacy)
+            .chain(restoration.tabs.iter().rev().filter_map(candidacy));
+        if recent.seed(paths).is_err() {
+            eprintln!("最近文件记录初始化失败: storageUnavailable");
+        }
+    }
+
+    fn remember(&self, path: &Path) {
+        // 历史记录写入失败不阻止已成功读取或保存的文档。
+        if self
+            .recent
+            .as_ref()
+            .is_some_and(|recent| recent.record(path).is_err())
+        {
+            eprintln!("最近文件记录写入失败: storageUnavailable");
+        }
     }
 
     pub(crate) fn authorize_path(
@@ -156,17 +220,20 @@ impl Documents {
             .lock()
             .map_err(|_| ErrorCode::StorageUnavailable)?;
         match disk::create(&path, markdown.as_bytes())? {
-            disk::CreateOutcome::Created => Ok(SaveAsOutcome::Saved {
-                receipt: SaveAsResult {
-                    file: FileSnapshot {
-                        file_id: id,
-                        display_path: path.to_string_lossy().into_owned(),
-                        version: file_version(markdown.as_bytes()),
-                        markdown,
+            disk::CreateOutcome::Created => {
+                self.remember(&path);
+                Ok(SaveAsOutcome::Saved {
+                    receipt: SaveAsResult {
+                        file: FileSnapshot {
+                            file_id: id,
+                            display_path: path.to_string_lossy().into_owned(),
+                            version: file_version(markdown.as_bytes()),
+                            markdown,
+                        },
+                        edit_revision,
                     },
-                    edit_revision,
-                },
-            }),
+                })
+            }
             disk::CreateOutcome::Exists => {
                 if fs::symlink_metadata(&path)
                     .map_err(map_io)?
@@ -209,6 +276,9 @@ impl Documents {
             markdown: input.markdown.clone(),
             edit_revision: input.edit_revision,
         })?;
+        if let Ok(path) = self.path(&target.file_id) {
+            self.remember(&path);
+        }
         Ok(SaveAsResult {
             file: FileSnapshot {
                 file_id: target.file_id,
@@ -246,6 +316,83 @@ pub(crate) fn is_markdown(path: &Path) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn recent_files_keep_order_and_ids_across_restart_and_never_follow_replacement_links() {
+        let directory = tempfile::tempdir().unwrap();
+        let first = directory.path().join("first.md");
+        let second = directory.path().join("second.md");
+        let history = directory.path().join("profile").join("recent.json");
+        fs::write(&first, "first").unwrap();
+        fs::write(&second, "second").unwrap();
+        let documents = Documents::with_history(history.clone());
+        documents.open(&first).unwrap();
+        let stable_id = documents.recent_files().unwrap()[0].id.clone();
+        documents.open(&second).unwrap();
+        documents.open(&first).unwrap();
+        let reopened = Documents::with_history(history);
+        let entries = reopened.recent_files().unwrap();
+        assert_eq!(entries.len(), 2);
+        assert_eq!(entries[0].id, stable_id);
+        assert_eq!(
+            reopened.open_recent_file(&stable_id).unwrap().markdown,
+            "first"
+        );
+        assert!(matches!(
+            reopened.open_recent_file("unknown"),
+            Err(ErrorCode::NotFound)
+        ));
+        fs::remove_file(&first).unwrap();
+        assert_eq!(reopened.recent_files().unwrap().len(), 1);
+        assert!(matches!(
+            reopened.open_recent_file(&stable_id),
+            Err(ErrorCode::NotFound)
+        ));
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(&second, &first).unwrap();
+            assert_eq!(reopened.recent_files().unwrap().len(), 1);
+            assert!(matches!(
+                reopened.open_recent_file(&stable_id),
+                Err(ErrorCode::FileConflict)
+            ));
+            fs::remove_file(&first).unwrap();
+        }
+        fs::write(&first, "back").unwrap();
+        assert_eq!(reopened.recent_files().unwrap()[0].id, stable_id);
+    }
+
+    #[test]
+    fn recent_files_recover_from_invalid_json_after_preserving_the_original_bytes() {
+        let directory = tempfile::tempdir().unwrap();
+        let history = directory.path().join("recent.json");
+        let note = directory.path().join("note.md");
+        let damaged = b"[invalid";
+        fs::write(&history, damaged).unwrap();
+        fs::write(&note, "note").unwrap();
+
+        let documents = Documents::with_history(history.clone());
+        documents.open(&note).unwrap();
+        let reopened = Documents::with_history(history);
+        let entries = reopened.recent_files().unwrap();
+        assert_eq!(entries.len(), 1);
+        assert_eq!(
+            reopened.open_recent_file(&entries[0].id).unwrap().markdown,
+            "note"
+        );
+        let backups: Vec<_> = fs::read_dir(directory.path())
+            .unwrap()
+            .map(Result::unwrap)
+            .filter(|entry| {
+                entry
+                    .file_name()
+                    .to_string_lossy()
+                    .starts_with("recent-files-damaged-")
+            })
+            .collect();
+        assert_eq!(backups.len(), 1);
+        assert_eq!(fs::read(backups[0].path()).unwrap(), damaged);
+    }
 
     #[test]
     fn multiple_authorizations_deduplicate_paths_and_survive_other_opens() {

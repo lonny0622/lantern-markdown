@@ -86,27 +86,29 @@ export function DocumentTabs({
           );
         })}
       </div>
-      {tabs.length > 1 && (
-        <Disclosure icon="chevron-down" label="查看所有标签">
-          {(dismiss) =>
-            tabs.map((tab) => (
-              <Button
-                key={tab.tabId}
-                disabled={disabled}
-                aria-current={tab.tabId === activeTabId || undefined}
-                onClick={() => {
-                  dismiss();
-                  select(tab.tabId);
-                }}
-              >
-                {tab.title}
-                {tab.dirty ? ' · 未保存' : ''}
-              </Button>
-            ))
-          }
-        </Disclosure>
-      )}
-      <IconButton icon="plus" label="新建文档" disabled={disabled} onClick={create} />
+      <div className="tab-strip__actions" role="group" aria-label="标签操作">
+        {tabs.length > 1 && (
+          <Disclosure icon="chevron-down" label="查看所有标签">
+            {(dismiss) =>
+              tabs.map((tab) => (
+                <Button
+                  key={tab.tabId}
+                  disabled={disabled}
+                  aria-current={tab.tabId === activeTabId || undefined}
+                  onClick={() => {
+                    dismiss();
+                    select(tab.tabId);
+                  }}
+                >
+                  {tab.title}
+                  {tab.dirty ? ' · 未保存' : ''}
+                </Button>
+              ))
+            }
+          </Disclosure>
+        )}
+        <IconButton icon="plus" label="新建文档" disabled={disabled} onClick={create} />
+      </div>
     </div>
   );
 }

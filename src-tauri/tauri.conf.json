@@ -18,13 +18,27 @@
         "height": 760,
         "minWidth": 380,
         "minHeight": 400,
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true,
+        "trafficLightPosition": { "x": 16, "y": 19 },
         "visible": false
+      },
+      {
+        "label": "settings",
+        "title": "灯下 Markdown · 设置",
+        "create": false,
+        "visible": false,
+        "center": true,
+        "width": 700,
+        "height": 500,
+        "resizable": false,
+        "maximizable": false
       }
     ],
     "security": {
       "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost; img-src 'self' blob:; style-src 'self'; style-src-elem 'self' 'unsafe-inline'; style-src-attr 'unsafe-inline'; object-src 'none'; base-uri 'none'",
       "devCsp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost ws://127.0.0.1:1420; img-src 'self' blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'",
-      "capabilities": ["workspace-events"]
+      "capabilities": ["workspace-events", "settings-events"]
     }
   },
   "bundle": {

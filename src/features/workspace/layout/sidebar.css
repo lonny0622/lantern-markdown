@@ -67,7 +67,7 @@
 .sidebar-slot[data-overlay] {
   position: absolute;
   z-index: 4;
-  inset-block: var(--ln-layout-title-bar-height) 0;
+  inset-block: 0;
   inline-size: var(--sidebar-width);
   box-shadow: var(--ln-elevation-dialog);
   transform: translateX(var(--sidebar-offset));

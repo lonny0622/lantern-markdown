@@ -40,6 +40,29 @@ pub(crate) struct FolderInput {
     pub path: Vec<String>,
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct FolderSearchHit {
+    pub folder_id: String,
+    pub entry: FolderEntry,
+}
+
+#[derive(Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct FolderSearchResult {
+    pub hits: Vec<FolderSearchHit>,
+    pub truncated: bool,
+    pub skipped: usize,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct RecentFile {
+    pub id: String,
+    pub name: String,
+    pub display_path: String,
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct SaveAsInput {

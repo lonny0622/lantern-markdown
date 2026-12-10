@@ -3,10 +3,14 @@ import { NodeSelection, Selection } from '@milkdown/kit/prose/state';
 import type { NodeViewConstructor } from '@milkdown/kit/prose/view';
 
 import { createPreview } from '../../../preview/mount';
+import { createCodeCopyButton } from './copy';
 
 const NAMED_ANCHOR = /^\s*<a\s+(?:id|name)\s*=\s*(["'])([^\s<>"']+)\1\s*>\s*(?:<\/a\s*>)?\s*$/i;
 
-export function codeBlockView(isComposing: () => boolean): NodeViewConstructor {
+export function codeBlockView(
+  isComposing: () => boolean,
+  copyText: (text: string) => Promise<void>,
+): NodeViewConstructor {
   return (node, view, getPos) => {
     const dom = document.createElement('div');
     dom.className = 'editor-code-block';
@@ -17,7 +21,14 @@ export function codeBlockView(isComposing: () => boolean): NodeViewConstructor {
     const toggle = document.createElement('button');
     toggle.className = 'button';
     toggle.type = 'button';
-    header.append(label, toggle);
+    let current = node;
+    const copy = createCodeCopyButton(() =>
+      view.composing || isComposing() ? undefined : copyText(current.textContent),
+    );
+    const controls = document.createElement('span');
+    controls.className = 'editor-code-block__controls';
+    controls.append(copy.status, toggle, copy.button);
+    header.append(label, controls);
     const pre = document.createElement('pre');
     const code = document.createElement('code');
     pre.append(code);
@@ -29,7 +40,6 @@ export function codeBlockView(isComposing: () => boolean): NodeViewConstructor {
       kind: 'mermaid',
       isComposing: () => isComposing() || view.composing,
     });
-    let current = node;
     let showSource = false;
 
     function update(next: ProseNode) {
@@ -73,7 +83,10 @@ export function codeBlockView(isComposing: () => boolean): NodeViewConstructor {
       },
       stopEvent: (event) => event.target instanceof Node && !code.contains(event.target),
       ignoreMutation: (change) => change.type !== 'selection' && !code.contains(change.target),
-      destroy: preview.destroy,
+      destroy() {
+        copy.destroy();
+        preview.destroy();
+      },
     };
   };
 }
@@ -89,6 +102,10 @@ export function htmlView(inline: boolean, isComposing: () => boolean): NodeViewC
     const source = document.createElement('pre');
 
     if (!inline) {
+      const header = document.createElement('div');
+      header.className = 'editor-html-block__header';
+      header.textContent = 'HTML 预览';
+      dom.prepend(header);
       const details = document.createElement('details');
       details.className = 'editor-html-block__source';
       const summary = document.createElement('summary');

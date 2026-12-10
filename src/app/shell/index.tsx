@@ -3,9 +3,9 @@ import {
   useEffect,
   useEffectEvent,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
 } from 'react';
 
 import { describeDocumentError, isDirty, useDocumentSession } from '../../features/documents';
@@ -19,12 +19,14 @@ import {
 } from '../../features/editor';
 import {
   TranslationConsentDialog,
-  TranslationSettingsPanel,
-  TranslationStatus,
+  TranslationDetails,
+  TranslationFootnote,
+  TranslationProgress,
 } from '../../features/translation';
 import {
   DocumentTabs,
   FileTree,
+  FolderSearchDialog,
   SidebarPanel,
   SIDEBAR_LABELS,
   useFileTree,
@@ -36,8 +38,10 @@ import {
 import {
   toDesktopError,
   type DesktopHost,
+  type DesktopSettingsWindow,
   type DocumentFiles,
   type FolderEntry,
+  type SettingsPage,
   type TranslationGateway,
   type WorkspaceCommand,
 } from '../../platform/contract';
@@ -47,11 +51,10 @@ import type { Appearance } from '../appearance';
 import { useDocumentActions } from '../commands/use-document-actions';
 import { useDocumentLinks } from '../commands/use-document-links';
 import { useTranslationWorkspace } from '../commands/use-translation-workspace';
-import { AppearancePanel } from './appearance-dialog';
+import { LocalSettings } from '../settings';
 import { DocumentControls } from './document-controls';
 import { DocumentDecisionDialog } from './document-decision';
 import { DocumentPane } from './document-pane';
-import { SettingsDialog, type SettingsPage } from './settings-dialog';
 import { useWorkspaceEvents, useWorkspaceStartup } from './use-workspace-lifecycle';
 import { Welcome } from './welcome';
 
@@ -61,16 +64,22 @@ import './dialogs.css';
 interface WorkspaceProps {
   appearance: Appearance;
   files: DocumentFiles;
+  copyText: DesktopHost['copyText'];
   translationGateway: TranslationGateway | null;
   onMenuCommand: DesktopHost['onMenuCommand'];
+  settingsWindow?: DesktopSettingsWindow;
+  titleBarOverlay?: boolean;
   browserPreview: boolean;
 }
 
 export function Workspace({
   appearance,
   files,
+  copyText,
   translationGateway,
   onMenuCommand,
+  settingsWindow,
+  titleBarOverlay,
   browserPreview,
 }: WorkspaceProps) {
   const documents = useDocumentSession(files);
@@ -84,14 +93,22 @@ export function Workspace({
   const focusOpenedDocument = useRef(false);
   const pendingScroll = useRef<{ tabId: string; offset: number } | null>(null);
   const frame = useRef<HTMLDivElement>(null);
-  const [appearanceOpen, setAppearanceOpen] = useState(false);
-  const [settingsBusy, setSettingsBusy] = useState(false);
+  const [localSettings, setLocalSettings] = useState<SettingsPage | null>(null);
   const settingsTrigger = useRef<HTMLButtonElement>(null);
+  const bilingualButton = useRef<HTMLButtonElement>(null);
+  const searchButton = useRef<HTMLButtonElement>(null);
+  const [searchVisible, setSearchVisible] = useState(false);
+  const searchOpenedFile = useRef(false);
+  const [translationDetails, setTranslationDetails] = useState<{
+    key: string;
+    open: boolean;
+  } | null>(null);
   const fileTreeToggle = useRef<HTMLButtonElement>(null);
   const outlineToggle = useRef<HTMLButtonElement>(null);
   const [expanded, setExpanded] = useSidebarPreferences();
   const sidebars = useSidebarLayout(frame, expanded, setExpanded);
   const tree = useFileTree(files);
+  const searchRoots = useMemo(() => tree.folders.map(({ root }) => root), [tree.folders]);
   const { restore: restoreTree } = tree;
   const { generation, starting } = useWorkspaceStartup({
     files,
@@ -100,13 +117,13 @@ export function Workspace({
     setExpanded,
     setNotice,
   });
-  const theme = useSyncExternalStore(appearance.subscribe, appearance.getSnapshot);
   const translation = useTranslationWorkspace({
     document,
     tabs: state.tabs,
     gateway: translationGateway,
     composing,
     getEditor,
+    openSettings: () => openSettings('translation'),
   });
   const { deferPresentation } = translation;
   const compositionChanged = useCallback(
@@ -275,9 +292,10 @@ export function Workspace({
     if (
       starting ||
       actions.blocked ||
-      appearanceOpen ||
-      translation.settingsOpen ||
-      translation.consent
+      localSettings ||
+      translation.consent ||
+      searchVisible ||
+      window.document.querySelector('dialog:modal')
     )
       return;
     switch (command) {
@@ -289,6 +307,9 @@ export function Workspace({
         break;
       case 'open-folder':
         void chooseFolder();
+        break;
+      case 'open-settings':
+        openSettings('appearance');
         break;
       case 'save':
       case 'save-as':
@@ -302,7 +323,7 @@ export function Workspace({
         break;
       case 'undo':
       case 'redo':
-        if (!window.document.querySelector('dialog:modal')) getEditor()?.runHistory(command);
+        getEditor()?.runHistory(command);
         break;
     }
   });
@@ -330,6 +351,7 @@ export function Workspace({
       s: event.shiftKey ? 'save-as' : 'save',
       w: activeId && !event.shiftKey ? 'close-tab' : undefined,
       m: event.shiftKey ? 'toggle-mode' : undefined,
+      ',': event.shiftKey ? undefined : 'open-settings',
     };
     const command = Object.hasOwn(shortcuts, key) ? shortcuts[key] : undefined;
     if (command) {
@@ -372,10 +394,14 @@ export function Workspace({
       sidebars.toggle('file-tree');
   }
 
-  function selectSettings(page: SettingsPage) {
-    setAppearanceOpen(page === 'appearance');
-    if (page === 'translation') translation.openSettings();
-    else translation.closeSettings();
+  function openSettings(page: SettingsPage) {
+    if (!settingsWindow) {
+      setLocalSettings(page);
+      return;
+    }
+    void settingsWindow.open(page).catch((error) => {
+      setNotice(describeDocumentError(toDesktopError(error).code));
+    });
   }
 
   function createDocument() {
@@ -465,17 +491,141 @@ export function Workspace({
 
   const openLabel = browserPreview ? '打开样例' : '打开文件';
   const saveDisabled = !document?.editorReady || actions.blocked;
+  const translationControlsDisabled = saveDisabled || composing;
+  const translationLanguage = translation.settings?.targetLanguage ?? '';
+  const translationStatus = translation.current;
+  const translationPhase = translationStatus?.stopped
+    ? 'stopped'
+    : translationStatus?.pending
+      ? 'translating'
+      : translationStatus?.failedParagraphs.length
+        ? 'failed'
+        : 'complete';
+  const detailsKey =
+    translationStatus && JSON.stringify([translationStatus.scope, translationPhase]);
+  const requestedDetails = !!detailsKey && translationDetails?.key === detailsKey;
+  const detailsOpen =
+    !!detailsKey &&
+    visibleOverlay === null &&
+    (requestedDetails
+      ? translationDetails.open
+      : translationPhase === 'complete' || translationPhase === 'stopped');
 
-  const settingsPage = translation.settingsOpen
-    ? 'translation'
-    : appearanceOpen
-      ? 'appearance'
-      : null;
   const folderName = document?.displayPath?.split(/[\\/]/).at(-2);
   const saveStatus = documents.dirty ? '未保存' : document?.fileId ? '已保存' : '新建文档';
+  const dragRegion = titleBarOverlay ? '' : undefined;
 
   return (
-    <div className="workspace" ref={frame}>
+    <div className="workspace" data-title-bar-overlay={titleBarOverlay || undefined} ref={frame}>
+      <header className="workspace__toolbar" data-tauri-drag-region={dragRegion}>
+        <IconButton
+          ref={fileTreeToggle}
+          icon="file-tree"
+          label="文件树"
+          aria-controls={treeVisible ? 'workspace-file-tree' : undefined}
+          aria-expanded={treeVisible}
+          onClick={() => sidebars.toggle('file-tree')}
+        />
+        <div className="workspace__identity" data-tauri-drag-region={dragRegion}>
+          <span
+            className="workspace__filename"
+            data-tauri-drag-region={dragRegion}
+            title={document?.displayPath ?? document?.title}
+          >
+            {document?.title ?? '灯下 Markdown'}
+          </span>
+          {document && (
+            <span className="workspace__crumb" data-tauri-drag-region={dragRegion}>
+              {document.restored
+                ? '已恢复草稿'
+                : folderName || (!document.fileId ? '未存到磁盘' : '')}
+            </span>
+          )}
+        </div>
+        {document && (
+          <div className="workspace__document-actions" inert={visibleOverlay !== null}>
+            <DocumentControls
+              mode={activeMode ?? null}
+              disabled={saveDisabled}
+              open={() => void actions.open()}
+              openFolder={() => void chooseFolder()}
+              save={() => actions.saveActive()}
+              saveAs={() => actions.saveActive(true)}
+              switchMode={() => void actions.switchMode()}
+              insertTable={() => getEditor()?.insertTable()}
+              preview={{
+                visible: previewTab === activeId,
+                toggle: () => setPreviewTab(previewTab === activeId ? null : activeId),
+              }}
+              translationProgress={
+                translation.current && (
+                  <TranslationProgress
+                    status={translation.current}
+                    disabled={translationControlsDisabled}
+                    onStop={() => {
+                      bilingualButton.current?.focus();
+                      translation.stop();
+                    }}
+                    onRetry={() => {
+                      bilingualButton.current?.focus();
+                      translation.retryFailed();
+                    }}
+                  />
+                )
+              }
+              bilingual={
+                translationGateway
+                  ? {
+                      language: translation.enabled ? translationLanguage : null,
+                      buttonRef: bilingualButton,
+                      disabled: translationControlsDisabled,
+                      detailsOpen,
+                      activate: (button) => {
+                        if (translation.enabled) {
+                          if (detailsKey)
+                            setTranslationDetails({ key: detailsKey, open: !detailsOpen });
+                        } else {
+                          setTranslationDetails(null);
+                          settingsTrigger.current = button;
+                          translation.toggle();
+                        }
+                      },
+                    }
+                  : undefined
+              }
+            />
+          </div>
+        )}
+        <div className="workspace__utilities" role="group" aria-label="工作区操作">
+          <IconButton
+            ref={searchButton}
+            icon="search"
+            label="搜索目录"
+            aria-haspopup="dialog"
+            disabled={starting || actions.blocked}
+            onClick={() => {
+              searchOpenedFile.current = false;
+              setSearchVisible(true);
+            }}
+          />
+          <IconButton
+            ref={outlineToggle}
+            icon="outline"
+            label="大纲"
+            aria-controls={outlineVisible ? 'workspace-outline' : undefined}
+            aria-expanded={outlineVisible}
+            onClick={() => sidebars.toggle('outline')}
+          />
+          <IconButton
+            icon="gear"
+            label="设置"
+            onClick={(event) => {
+              settingsTrigger.current = event.currentTarget;
+              openSettings('appearance');
+            }}
+          />
+        </div>
+      </header>
       <div className="workspace__body">
         <button
           type="button"
@@ -490,76 +640,6 @@ export function Workspace({
         />
         {renderSidebar('file-tree')}
         <section className="workspace__center" aria-label="工作区">
-          <header className="workspace__toolbar">
-            <IconButton
-              ref={fileTreeToggle}
-              icon="file-tree"
-              label="文件树"
-              aria-controls={treeVisible ? 'workspace-file-tree' : undefined}
-              aria-expanded={treeVisible}
-              onClick={() => sidebars.toggle('file-tree')}
-            />
-            <div className="workspace__identity">
-              <span
-                className="workspace__filename"
-                title={document?.displayPath ?? document?.title}
-              >
-                {document?.title ?? '灯下 Markdown'}
-              </span>
-              {document && (
-                <span className="workspace__crumb">
-                  {document.restored
-                    ? '已恢复草稿'
-                    : folderName || (!document.fileId ? '未存到磁盘' : '')}
-                </span>
-              )}
-            </div>
-            {document && (
-              <div className="workspace__document-actions" inert={visibleOverlay !== null}>
-                <DocumentControls
-                  mode={activeMode ?? null}
-                  disabled={saveDisabled}
-                  open={() => void actions.open()}
-                  openFolder={() => void chooseFolder()}
-                  save={() => actions.saveActive()}
-                  saveAs={() => actions.saveActive(true)}
-                  switchMode={() => void actions.switchMode()}
-                  insertTable={() => getEditor()?.insertTable()}
-                  preview={{
-                    visible: previewTab === activeId,
-                    toggle: () => setPreviewTab(previewTab === activeId ? null : activeId),
-                  }}
-                  bilingual={
-                    translationGateway
-                      ? {
-                          enabled: translation.enabled,
-                          toggle: (button) => {
-                            settingsTrigger.current = button;
-                            translation.toggle();
-                          },
-                        }
-                      : undefined
-                  }
-                />
-              </div>
-            )}
-            <IconButton
-              icon="settings"
-              label="设置"
-              onClick={(event) => {
-                settingsTrigger.current = event.currentTarget;
-                selectSettings('appearance');
-              }}
-            />
-            <IconButton
-              ref={outlineToggle}
-              icon="outline"
-              label="大纲"
-              aria-controls={outlineVisible ? 'workspace-outline' : undefined}
-              aria-expanded={outlineVisible}
-              onClick={() => sidebars.toggle('outline')}
-            />
-          </header>
           <div className="workspace__editing" inert={visibleOverlay !== null}>
             <DocumentTabs
               tabs={state.tabs.map((tab) => ({ ...tab, dirty: isDirty(tab) }))}
@@ -569,11 +649,28 @@ export function Workspace({
               close={actions.closeTab}
               create={createDocument}
             />
-            {translation.current && (
-              <TranslationStatus
-                status={translation.current}
-                composing={composing}
-                retry={translation.retryFailed}
+            {detailsOpen && detailsKey && translationStatus && translation.settings && (
+              <TranslationDetails
+                status={translationStatus}
+                language={translationLanguage}
+                model={translation.settings.model}
+                trigger={bilingualButton}
+                focusOnOpen={requestedDetails}
+                disabled={translationControlsDisabled}
+                onDismiss={() => setTranslationDetails({ key: detailsKey, open: false })}
+                onSettings={() => {
+                  settingsTrigger.current = bilingualButton.current;
+                  setTranslationDetails({ key: detailsKey, open: false });
+                  openSettings('translation');
+                }}
+                onResume={() => {
+                  bilingualButton.current?.focus();
+                  translation.resume();
+                }}
+                onTurnOff={() => {
+                  bilingualButton.current?.focus();
+                  translation.toggle();
+                }}
               />
             )}
             <main
@@ -623,6 +720,7 @@ export function Workspace({
                           active={tab.tabId === activeId}
                           register={register}
                           markEdited={documents.markEdited}
+                          copyText={copyText}
                           modeChanged={modeChanged}
                           compositionChanged={compositionChanged}
                         />
@@ -644,9 +742,15 @@ export function Workspace({
                     disabled={actions.blocked}
                     openLabel={openLabel}
                     notice={documents.notice}
+                    files={files}
                     create={createDocument}
                     open={() => void actions.open()}
                     openFolder={() => void chooseFolder()}
+                    openRecent={async (id) => {
+                      const opened = await actions.openRecentFile(id);
+                      if (opened) focusOpenedDocument.current = true;
+                      return opened;
+                    }}
                   />
                 </div>
               )}
@@ -657,45 +761,68 @@ export function Workspace({
                   <span className="workspace__status-dot" />
                   {saveStatus}
                 </span>
-                <span>
-                  {activeMode === 'source' ? 'Markdown 源码' : 'Markdown'}{' '}
-                  <span aria-hidden="true">·</span> UTF-8
-                </span>
+                <div className="workspace__status-meta">
+                  {translation.current && (
+                    <TranslationFootnote
+                      status={translation.current}
+                      language={translationLanguage}
+                    />
+                  )}
+                  <span>
+                    {activeMode === 'source' ? 'Markdown 源码' : 'Markdown'}{' '}
+                    <span aria-hidden="true">·</span> UTF-8
+                  </span>
+                </div>
               </footer>
             )}
           </div>
         </section>
         {renderSidebar('outline')}
       </div>
-      <SettingsDialog
-        page={settingsPage}
-        busy={settingsBusy}
-        hasTranslation={!!translationGateway}
-        selectPage={selectSettings}
-        onClose={() => {
-          setAppearanceOpen(false);
-          translation.closeSettings();
-          settingsTrigger.current?.focus();
-        }}
-      >
-        {settingsPage === 'appearance' && <AppearancePanel appearance={appearance} state={theme} />}
-        {settingsPage === 'translation' && translationGateway && (
-          <TranslationSettingsPanel
-            key={translation.settings ? 'ready' : 'reading'}
-            gateway={translationGateway}
-            settings={translation.settings}
-            error={translation.error}
-            retry={translation.retry}
-            onSave={translation.apply}
-            onBusyChange={setSettingsBusy}
-          />
-        )}
-      </SettingsDialog>
-      {translation.consent && translation.settings && (
+      {!settingsWindow && (
+        <LocalSettings
+          page={localSettings}
+          selectPage={setLocalSettings}
+          appearance={appearance}
+          gateway={translationGateway}
+          onClose={() => {
+            setLocalSettings(null);
+            settingsTrigger.current?.focus();
+          }}
+        />
+      )}
+      {searchVisible && (
+        <FolderSearchDialog
+          folders={searchRoots}
+          files={files}
+          disabled={starting || actions.blocked}
+          onChooseFolder={chooseFolder}
+          onOpen={async ({ folderId, entry }) => {
+            searchOpenedFile.current = await actions.openTreeFile(folderId, entry);
+            return searchOpenedFile.current;
+          }}
+          onClose={() => {
+            setSearchVisible(false);
+            if (searchOpenedFile.current) {
+              const editor = getEditor();
+              if (editor?.ready()) editor.focus();
+              else focusOpenedDocument.current = true;
+            } else {
+              searchButton.current?.focus();
+            }
+          }}
+        />
+      )}
+      {translation.consent && translation.settings && document && (
         <TranslationConsentDialog
+          title={document.title}
+          wordCount={translation.consent.wordCount}
           destination={translation.settings.baseUrl}
+          model={translation.settings.model}
+          language={translationLanguage}
           onConfirm={translation.confirm}
           onClose={translation.closeConsent}
+          onSettings={() => openSettings('translation')}
         />
       )}
       <DocumentDecisionDialog

@@ -21,27 +21,29 @@ interface Paragraph {
 }
 
 type Job =
-  | { status: 'queued' }
-  | { status: 'running'; requestId: string }
+  | { status: 'queued'; retrying?: boolean }
+  | { status: 'running'; requestId: string; retrying?: boolean }
   | { status: 'ready'; translation: string }
   | { status: 'failed'; error: DesktopError; retryAt: number };
 
 export interface TranslationSnapshot {
   scope: TranslationScope | null;
-  translations: readonly (Paragraph & { translation: string })[];
+  translations: readonly (Paragraph & { status: 'ready'; translation: string })[];
+  translatingParagraphs: readonly (Paragraph & { status: 'pending'; retrying: boolean })[];
+  failedParagraphs: readonly (Paragraph & { error: DesktopError; canRetry: boolean })[];
   pending: number;
-  failed: number;
+  stopped: boolean;
   tooLong: number;
-  error: DesktopError | null;
 }
 
 const EMPTY: TranslationSnapshot = {
   scope: null,
   translations: [],
+  translatingParagraphs: [],
+  failedParagraphs: [],
   pending: 0,
-  failed: 0,
+  stopped: false,
   tooLong: 0,
-  error: null,
 };
 
 function sameScope(left: TranslationScope | null, right: TranslationScope | null) {
@@ -71,33 +73,46 @@ export function createTranslationQueue(gateway: TranslationGateway | null) {
   let paragraphs: readonly Paragraph[] = [];
   let snapshot = EMPTY;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let retryTimer: ReturnType<typeof setTimeout> | undefined;
   let debouncing = false;
   let translating = 0;
   let paused = false;
+  let stopped = false;
   let tooLong = 0;
 
   function publish() {
     if (paused) return;
+    const translations: (Paragraph & { status: 'ready'; translation: string })[] = [];
+    const translatingParagraphs: (Paragraph & { status: 'pending'; retrying: boolean })[] = [];
+    const failedParagraphs: (Paragraph & { error: DesktopError; canRetry: boolean })[] = [];
+    const now = Date.now();
+    let nextRetryAt = Infinity;
     const next: TranslationSnapshot = {
       scope: active,
-      translations: [],
+      translations,
+      translatingParagraphs,
+      failedParagraphs,
       pending: 0,
-      failed: 0,
+      stopped,
       tooLong,
-      error: null,
     };
-    const translations: (Paragraph & { translation: string })[] = [];
     for (const paragraph of paragraphs) {
       const job = jobs.get(paragraph.text);
       if (job?.status === 'ready')
-        translations.push({ ...paragraph, translation: job.translation });
+        translations.push({ ...paragraph, status: 'ready', translation: job.translation });
+      // 重复原文共用一个请求。限制在途占位数量，避免长文档一次插入大量装饰。
+      if (job?.status === 'running' && translatingParagraphs.length < MAX_PARALLEL) {
+        translatingParagraphs.push({ ...paragraph, status: 'pending', retrying: !!job.retrying });
+      }
       if (job?.status === 'queued' || job?.status === 'running') next.pending += 1;
       if (job?.status === 'failed') {
-        next.failed += 1;
-        next.error ??= job.error;
+        const canRetry = job.retryAt <= now;
+        if (!canRetry) nextRetryAt = Math.min(job.retryAt, nextRetryAt);
+        failedParagraphs.push({ ...paragraph, error: job.error, canRetry });
       }
     }
-    next.translations = translations;
+    clearTimeout(retryTimer);
+    if (Number.isFinite(nextRetryAt)) retryTimer = setTimeout(publish, nextRetryAt - now);
     snapshot = next;
     subscribers.forEach((notify) => notify());
   }
@@ -121,17 +136,22 @@ export function createTranslationQueue(gateway: TranslationGateway | null) {
   }
 
   function pump() {
-    if (paused || debouncing || !active || !gateway) return;
+    if (paused || stopped || debouncing || !active || !gateway) return;
     const scope = active;
     for (const [text, job] of jobs) {
       if (translating >= MAX_PARALLEL) break;
-      if (job.status === 'queued') void translate(scope, text, gateway);
+      if (job.status === 'queued') void translate(scope, text, gateway, job.retrying);
     }
   }
 
-  async function translate(scope: TranslationScope, text: string, host: TranslationGateway) {
+  async function translate(
+    scope: TranslationScope,
+    text: string,
+    host: TranslationGateway,
+    retrying?: boolean,
+  ) {
     const requestId = crypto.randomUUID();
-    const running: Job = { status: 'running', requestId };
+    const running: Job = { status: 'running', requestId, retrying };
     jobs.set(text, running);
     translating += 1;
     try {
@@ -149,16 +169,21 @@ export function createTranslationQueue(gateway: TranslationGateway | null) {
       jobs.set(text, { status: 'failed', error, retryAt: Date.now() + (error.retryAfterMs ?? 0) });
     } finally {
       translating -= 1;
-      publish();
       pump();
+      publish();
     }
   }
 
-  function synchronize(scope: TranslationScope | null, source: readonly Paragraph[]) {
+  function synchronize(
+    scope: TranslationScope | null,
+    source: readonly Paragraph[],
+    options?: { stopped: boolean },
+  ) {
     clearTimeout(timer);
     debouncing = false;
     if (!sameScope(active, scope)) jobs.forEach((_job, text) => remove(text));
     active = scope;
+    stopped = options?.stopped ?? false;
     if (scope && knownSettings !== scope.settingsVersion) {
       knownSettings = scope.settingsVersion;
       cache.clear();
@@ -167,8 +192,12 @@ export function createTranslationQueue(gateway: TranslationGateway | null) {
     paragraphs = scope ? source.filter((item) => !exceedsParagraphLimit(item.text)) : [];
     tooLong = scope ? source.length - paragraphs.length : 0;
     const texts = new Set(paragraphs.map((item) => item.text));
-    jobs.forEach((_job, text) => {
+    jobs.forEach((job, text) => {
       if (!texts.has(text)) remove(text);
+      else if (stopped && job.status === 'running') {
+        remove(text);
+        jobs.set(text, { status: 'queued', retrying: job.retrying });
+      }
     });
     if (scope) {
       for (const text of texts) {
@@ -180,11 +209,12 @@ export function createTranslationQueue(gateway: TranslationGateway | null) {
         );
       }
     }
-    if ([...jobs.values()].some((job) => job.status === 'queued')) {
+    if (!stopped && [...jobs.values()].some((job) => job.status === 'queued')) {
       debouncing = true;
       timer = setTimeout(() => {
         debouncing = false;
         pump();
+        publish();
       }, REQUEST_DELAY_MS);
     }
     publish();
@@ -205,16 +235,23 @@ export function createTranslationQueue(gateway: TranslationGateway | null) {
     resumePresentation() {
       if (!paused) return;
       paused = false;
-      publish();
       pump();
+      publish();
     },
-    retryFailed() {
+    retryFailed(scope: TranslationScope, onlyText?: string) {
+      if (!sameScope(active, scope) || paused) return;
+      const now = Date.now();
       jobs.forEach((job, text) => {
-        if (job.status === 'failed' && job.retryAt <= Date.now())
-          jobs.set(text, { status: 'queued' });
+        if (
+          job.status === 'failed' &&
+          job.retryAt <= now &&
+          (onlyText === undefined || onlyText === text)
+        ) {
+          jobs.set(text, { status: 'queued', retrying: true });
+        }
       });
-      publish();
       pump();
+      publish();
     },
     retainTabs(tabIds: ReadonlySet<string>) {
       cache.forEach(({ tabId }, key) => {

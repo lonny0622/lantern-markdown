@@ -9,6 +9,7 @@ import {
   type TranslationSettingsInput,
 } from '../../../platform/contract';
 import { Button, Notice, TextInput } from '../../../ui/primitives';
+import { LanguageSelect } from './language-select';
 import { describeTranslationError } from './messages';
 
 import './settings.css';
@@ -111,17 +112,10 @@ export function TranslationSettingsPanel({
                 onChange={(event) => setConfig({ ...config, model: event.currentTarget.value })}
               />
             </label>
-            <label>
-              <span>目标语言</span>
-              <TextInput
-                name="targetLanguage"
-                required
-                value={config.targetLanguage}
-                onChange={(event) =>
-                  setConfig({ ...config, targetLanguage: event.currentTarget.value })
-                }
-              />
-            </label>
+            <LanguageSelect
+              language={config.targetLanguage}
+              onChange={(targetLanguage) => setConfig({ ...config, targetLanguage })}
+            />
             <label className="translation-settings__credential">
               <span>API Key</span>
               <TextInput
@@ -148,7 +142,7 @@ export function TranslationSettingsPanel({
           {settings.credentialCleanupPending && (
             <Notice kind="error">有旧凭据等待清理。保存设置会重试。</Notice>
           )}
-          <div className="document-decision__actions">
+          <div className="translation-settings__actions">
             <Button type="submit" value="test" disabled={busy}>
               测试连接
             </Button>

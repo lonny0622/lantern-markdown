@@ -18,13 +18,21 @@ export function createBrowserHost(): DesktopHost {
   let generation = 0;
   let saved: WorkspaceCheckpoint | undefined;
   const files = new Map(samples.map((file) => [file.fileId, file]));
+  const recents = new Set<string>();
   const folder = { folderId: 'samples', name: '示例', displayPath: '/示例' };
   function getFile(fileId: string) {
     const file = files.get(fileId);
     if (!file) throw { code: 'notFound' };
     return file;
   }
+  function openFile(fileId: string) {
+    const file = getFile(fileId);
+    recents.delete(fileId);
+    recents.add(fileId);
+    return file;
+  }
   return {
+    copyText: (text) => navigator.clipboard.writeText(text),
     translation: null,
     appearance: {
       async getTheme() {
@@ -36,7 +44,7 @@ export function createBrowserHost(): DesktopHost {
     },
     documents: {
       async chooseFiles() {
-        return { files: samples.map((file) => getFile(file.fileId)), failures: [] };
+        return { files: samples.map((file) => openFile(file.fileId)), failures: [] };
       },
       async takeOpenRequests() {
         return { files: [], failures: [] };
@@ -68,7 +76,37 @@ export function createBrowserHost(): DesktopHost {
             ];
       },
       async openFolderFile(_folderId, path) {
-        return getFile(path.length > 1 ? 'nested' : 'sample');
+        return openFile(path.length > 1 ? 'nested' : 'sample');
+      },
+      async searchFolders(folderIds, query) {
+        const terms = query.toLocaleLowerCase().replaceAll('\\', '/').trim().split(/\s+/);
+        const hits = folderIds.includes(folder.folderId)
+          ? samples.flatMap(({ displayPath }) => {
+              const relative = displayPath.slice(folder.displayPath.length + 1);
+              if (!terms.every((term) => relative.toLocaleLowerCase().includes(term))) return [];
+              const path = relative.split('/');
+              return [
+                {
+                  folderId: folder.folderId,
+                  entry: { name: path.at(-1) ?? relative, displayPath, path, directory: false },
+                },
+              ];
+            })
+          : [];
+        return { hits, truncated: false, skipped: 0 };
+      },
+      async listRecentFiles() {
+        return [...recents]
+          .reverse()
+          .slice(0, 20)
+          .map((id) => {
+            const { displayPath } = getFile(id);
+            return { id, name: displayPath.split('/').at(-1) ?? displayPath, displayPath };
+          });
+      },
+      async openRecentFile(id) {
+        if (!recents.has(id)) throw { code: 'notFound' };
+        return openFile(id);
       },
       async readFile(fileId) {
         return getFile(fileId);
@@ -79,7 +117,7 @@ export function createBrowserHost(): DesktopHost {
         const path = decodeURIComponent(target.pathname);
         const file = [...files.values()].find((item) => item.displayPath === path);
         if (!file) throw { code: 'notFound' };
-        return file;
+        return openFile(file.fileId);
       },
       async openWebLink(url) {
         window.open(url, '_blank', 'noopener,noreferrer');
@@ -100,6 +138,7 @@ export function createBrowserHost(): DesktopHost {
           version: id,
         };
         files.set(id, file);
+        openFile(id);
         return { kind: 'saved', receipt: { file, editRevision: input.editRevision } };
       },
       async replaceFile() {

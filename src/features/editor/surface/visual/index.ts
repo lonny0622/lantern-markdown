@@ -66,6 +66,7 @@ export async function createVisualEditor(
   root: HTMLElement,
   initial: EditorSnapshot,
   onEdit: OnEdit,
+  copyText: (text: string) => Promise<void>,
 ): Promise<EditorInstance> {
   const { bom, body, lineSeparator } = splitMarkdown(initial.markdown);
   let compositionBaseline: EditorState | undefined;
@@ -81,7 +82,7 @@ export async function createVisualEditor(
         attributes: { 'aria-label': 'Markdown 可视编辑', spellcheck: 'false' },
         nodeViews: {
           ...options.nodeViews,
-          code_block: codeBlockView(isComposing),
+          code_block: codeBlockView(isComposing, copyText),
           html: htmlView(true, isComposing),
           html_block: htmlView(false, isComposing),
           table: editableTableView(ctx),

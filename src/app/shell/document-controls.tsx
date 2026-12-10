@@ -1,5 +1,7 @@
+import type { ReactNode, Ref } from 'react';
+
 import type { EditorMode } from '../../features/editor';
-import { Button, Disclosure, Icon, IconButton } from '../../ui/primitives';
+import { Button, Disclosure, Icon } from '../../ui/primitives';
 
 interface DocumentControlsProps {
   mode: EditorMode | null;
@@ -11,7 +13,14 @@ interface DocumentControlsProps {
   switchMode(): void;
   insertTable(): void;
   preview: { visible: boolean; toggle(): void };
-  bilingual?: { enabled: boolean; toggle(button: HTMLButtonElement): void };
+  translationProgress?: ReactNode;
+  bilingual?: {
+    language: string | null;
+    buttonRef: Ref<HTMLButtonElement>;
+    disabled: boolean;
+    detailsOpen: boolean;
+    activate(button: HTMLButtonElement): void;
+  };
 }
 
 export function DocumentControls(props: DocumentControlsProps) {
@@ -20,6 +29,7 @@ export function DocumentControls(props: DocumentControlsProps) {
 
   return (
     <div className="document-controls" aria-label="文档操作">
+      {formatted && props.translationProgress}
       <div className="document-controls__modes" role="group" aria-label="编辑模式">
         <Button
           aria-label="可视编辑"
@@ -30,7 +40,7 @@ export function DocumentControls(props: DocumentControlsProps) {
           }}
           title="可视编辑"
         >
-          <Icon name="type" />
+          <Icon name="eye" />
           <span>可视</span>
         </Button>
         <Button
@@ -49,20 +59,33 @@ export function DocumentControls(props: DocumentControlsProps) {
       {formatted && bilingual && (
         <Button
           className="document-controls__bilingual"
-          aria-pressed={bilingual.enabled}
-          disabled={disabled}
-          aria-label={bilingual.enabled ? '关闭双语' : '开启双语'}
-          title={bilingual.enabled ? '关闭双语' : '开启双语'}
-          onClick={(event) => bilingual.toggle(event.currentTarget)}
+          ref={bilingual.buttonRef}
+          aria-pressed={!!bilingual.language}
+          aria-expanded={bilingual.language ? bilingual.detailsOpen : undefined}
+          aria-controls={bilingual.detailsOpen ? 'translation-details' : undefined}
+          disabled={bilingual.disabled}
+          aria-label={bilingual.language ? `双语选项 · ${bilingual.language}` : '开启双语'}
+          title={bilingual.language ? `双语选项 · ${bilingual.language}` : '开启双语'}
+          onClick={(event) => bilingual.activate(event.currentTarget)}
         >
           <Icon name="translate" />
-          <span>双语</span>
+          <span className="document-controls__bilingual-label">
+            {bilingual.language ? `双语 · ${bilingual.language}` : '双语'}
+          </span>
         </Button>
       )}
-      <IconButton icon="save" label="保存" onClick={props.save} disabled={disabled} />
       <Disclosure icon="more" label="更多文档操作">
         {(close) => (
           <>
+            <Button
+              disabled={disabled}
+              onClick={() => {
+                close();
+                props.save();
+              }}
+            >
+              保存
+            </Button>
             <Button
               onClick={() => {
                 close();

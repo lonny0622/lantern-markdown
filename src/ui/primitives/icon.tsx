@@ -14,10 +14,15 @@ const paths = {
   close: 'm6 6 12 12 M18 6 6 18',
   more: 'M5 12h.01 M12 12h.01 M19 12h.01',
   save: 'M5 4h12l3 3v13H4V4Z M8 4v6h8V4 M8 20v-6h8v6',
+  search: 'M15.5 10.2a5.3 5.3 0 1 1-10.6 0 5.3 5.3 0 0 1 10.6 0Z M14 14l5 5',
   settings: 'M4 6h16 M4 12h16 M4 18h16 M8 4v4 M16 10v4 M10 16v4',
+  gear: 'M10 3h4l.6 2.7 1.3.7 2.7-.9 2 3.5-2 1.9v1.6l2 1.9-2 3.5-2.7-.9-1.3.7-.6 2.8h-4l-.6-2.8-1.3-.7-2.7.9-2-3.5 2-1.9v-1.6l-2-1.9 2-3.5 2.7.9 1.3-.7L10 3Z M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z',
   translate: 'M3 6h12 M9 3v3 M5 9c1 3 4 6 7 7 M13 7c-1 4-4 8-9 10 M13 21l4-10 4 10 M15 17h4',
   source: 'm8 6-6 6 6 6 M16 6l6 6-6 6 M14 4l-4 16',
+  eye: 'M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12Z M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z',
   type: 'M5 19l6-14h2l6 14 M8 14h8',
+  check: 'm5 12 5 5 9-10',
+  warning: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z M12 8v4 M12 16h.01',
 } satisfies Record<string, string>;
 
 export type IconName = keyof typeof paths;

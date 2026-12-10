@@ -59,6 +59,50 @@ function paragraphAt(doc: ProseNode, position: number) {
   return resolved.nodeAfter;
 }
 
+function renderTranslation(paragraph: ParagraphTranslation): HTMLElement {
+  const element = document.createElement('div');
+  element.className = 'editor-paragraph-translation';
+  element.contentEditable = 'false';
+  if (paragraph.status === 'ready') {
+    element.textContent = paragraph.translation;
+    return element;
+  }
+
+  element.classList.add(`editor-paragraph-translation--${paragraph.status}`);
+  if (paragraph.status === 'pending') {
+    element.textContent = paragraph.retrying ? '正在重试…' : '等待翻译…';
+    if (paragraph.retrying) element.classList.add('editor-paragraph-translation--retrying');
+    return element;
+  }
+
+  const badge = document.createElement('span');
+  badge.className = 'editor-paragraph-translation__failure-icon';
+  badge.setAttribute('aria-hidden', 'true');
+  badge.textContent = '!';
+  const message = document.createElement('span');
+  message.textContent = paragraph.message;
+  const retry = document.createElement('button');
+  retry.type = 'button';
+  retry.className = 'button button--outline';
+  retry.textContent = '重试';
+  retry.setAttribute('aria-label', '重试此段翻译');
+  retry.disabled = !paragraph.retry;
+  if (paragraph.retry) retry.addEventListener('click', paragraph.retry);
+  element.append(badge, message, retry);
+  return element;
+}
+
+function translationKeyFor(paragraph: ParagraphTranslation): string {
+  switch (paragraph.status) {
+    case 'ready':
+      return `${paragraph.position}:ready:${paragraph.translation}`;
+    case 'pending':
+      return `${paragraph.position}:pending:${paragraph.retrying}`;
+    case 'failed':
+      return `${paragraph.position}:failed:${!!paragraph.retry}:${paragraph.text}:${paragraph.message}`;
+  }
+}
+
 export function setParagraphTranslations(
   view: EditorView,
   translations: readonly ParagraphTranslation[],
@@ -68,25 +112,22 @@ export function setParagraphTranslations(
   const marks: Decoration[] = [];
   const seen = new Set<number>();
 
-  for (const { position, text, translation } of translations) {
+  for (const paragraph of translations) {
+    const { position, text } = paragraph;
     if (!Number.isInteger(position) || position < 0 || position >= doc.content.size) continue;
     const node = paragraphAt(doc, position);
-    if (!node || !text || !translation || paragraphText(node) !== text || seen.has(position)) {
+    if (!node || !text || paragraphText(node) !== text || seen.has(position)) {
       continue;
     }
+    if (paragraph.status === 'ready' && !paragraph.translation) continue;
     seen.add(position);
     marks.push(
-      Decoration.widget(
-        position + node.nodeSize,
-        () => {
-          const element = document.createElement('div');
-          element.className = 'editor-paragraph-translation';
-          element.contentEditable = 'false';
-          element.textContent = translation;
-          return element;
-        },
-        { side: -1, ignoreSelection: true, key: `${position}:${translation}` },
-      ),
+      Decoration.widget(position + node.nodeSize, () => renderTranslation(paragraph), {
+        side: -1,
+        ignoreSelection: true,
+        stopEvent: (event) => event.target instanceof HTMLButtonElement,
+        key: translationKeyFor(paragraph),
+      }),
     );
   }
 

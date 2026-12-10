@@ -35,10 +35,15 @@ fn read_document(path: &Path) -> Result<Vec<u8>, ErrorCode> {
     Ok(bytes)
 }
 
-pub(super) fn read_authorized_path(path: &Path) -> Result<Vec<u8>, ErrorCode> {
+pub(super) fn verify_canonical_path(path: &Path) -> Result<(), ErrorCode> {
     if fs::canonicalize(path).map_err(map_io)? != path {
         return Err(ErrorCode::FileConflict);
     }
+    Ok(())
+}
+
+pub(super) fn read_authorized_path(path: &Path) -> Result<Vec<u8>, ErrorCode> {
+    verify_canonical_path(path)?;
     read_document(path)
 }
 
@@ -157,7 +162,7 @@ fn copy_macos_metadata(original: &File, replacement: &File) -> Result<(), ErrorC
     }
 }
 
-fn sync_parent(parent: &Path) -> Result<(), ErrorCode> {
+pub(super) fn sync_parent(parent: &Path) -> Result<(), ErrorCode> {
     #[cfg(unix)]
     File::open(parent)
         .and_then(|directory| directory.sync_all())

@@ -59,6 +59,7 @@ export async function createAppearance(preferences: AppearancePreferences) {
   let pending: Theme | undefined;
   let failedChoice: Theme | undefined;
   let stopWatching: (() => void) | undefined;
+  let stopExternal: (() => void) | undefined;
   let disposed = false;
   let composing = false;
   let pendingEffective: EffectiveTheme | undefined;
@@ -89,6 +90,20 @@ export async function createAppearance(preferences: AppearancePreferences) {
     }
   }
   applyChoice(confirmed);
+
+  void preferences
+    .onThemeChange?.((choice) => {
+      if (disposed || snapshot.isSaving) return;
+      confirmed = choice;
+      failedChoice = undefined;
+      applyChoice(choice);
+      publish({ choice, issue: null });
+    })
+    .then((stop) => {
+      if (disposed) stop();
+      else stopExternal = stop;
+    })
+    .catch(console.error);
 
   async function persistPending() {
     publish({ isSaving: true });
@@ -170,6 +185,7 @@ export async function createAppearance(preferences: AppearancePreferences) {
       disposed = true;
       pending = undefined;
       stopWatching?.();
+      stopExternal?.();
       listeners.clear();
     },
   };

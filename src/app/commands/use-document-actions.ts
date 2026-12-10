@@ -77,6 +77,14 @@ export function useDocumentActions({
     return true;
   }
 
+  async function openRecentFile(id: string) {
+    if (blocked) return false;
+    const file = await documents.run(() => files.openRecentFile(id));
+    if (!file) return false;
+    addFiles({ files: [file], failures: [] });
+    return true;
+  }
+
   function activate(tabId: string) {
     if (blocked || tabId === documents.getState().activeTabId) return;
     freeze();
@@ -252,6 +260,7 @@ export function useDocumentActions({
     closeTab,
     open,
     openTreeFile,
+    openRecentFile,
     saveActive,
     reviewDisk,
     switchMode,

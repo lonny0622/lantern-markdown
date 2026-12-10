@@ -4,7 +4,7 @@
 
 M0 提供可启动的桌面空工作区、侧栏布局及外观设置。[文档索引](docs/README.md)提供技术选型、模块架构、编码规范和文档维护规则的入口。
 
-界面实现从[设计导出说明](design/README.md)、[工作区画板](design/Apple-Workspace.dc.html)和[设计令牌画板](design/Apple-Tokens.dc.html)入手。功能行为与实施顺序见[首版规格](docs/01-architecture/20261208-desktop-editor-spec.md#delivery)。
+界面实现从[设计导出说明](design/README.md)、[工作区画板](design/Workspace.dc.html)和[设计令牌画板](design/Tokens.dc.html)入手。功能行为与实施顺序见[首版规格](docs/01-architecture/20261208-desktop-editor-spec.md#delivery)。
 
 工程任务和验收清单见[首版开发计划](docs/06-tracking/20261208-phase-one-development-plan.md)，组件样式、令牌和主题机制见[设计体系](docs/02-design/20261208-design-system/README.md)。
 

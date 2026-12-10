@@ -1,7 +1,8 @@
 import { isTauri } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
+import { getCurrentWebview } from '@tauri-apps/api/webview';
 
-import { isTheme, isWorkspaceCommand, type DesktopHost } from '../contract';
+import { isSettingsPage, isTheme, isWorkspaceCommand, type DesktopHost } from '../contract';
 import { documentFiles } from './documents';
 import { invalidResponse, invokeDesktop } from './invoke';
 import { translationGateway } from './translation';
@@ -11,7 +12,11 @@ export function hasTauriHost(): boolean {
 }
 
 export function createTauriHost(): DesktopHost {
+  const isSettingsWindow = getCurrentWebview().label === 'settings';
   return {
+    async copyText(text) {
+      await invokeDesktop('copy_text', { text });
+    },
     appearance: {
       async getTheme() {
         const theme = await invokeDesktop('get_theme');
@@ -21,7 +26,33 @@ export function createTauriHost(): DesktopHost {
       async setTheme(theme) {
         await invokeDesktop('set_theme', { theme });
       },
+      onThemeChange: (listener) =>
+        listen<unknown>('appearance-changed', ({ payload }) => {
+          if (isTheme(payload)) listener(payload);
+        }),
     },
+    settingsWindow: {
+      isSettingsWindow,
+      async open(page) {
+        await invokeDesktop('open_settings', { page });
+      },
+      async readPage() {
+        const page = await invokeDesktop('read_settings_page');
+        if (!isSettingsPage(page)) throw invalidResponse();
+        return page;
+      },
+      onPageChange: (listener) =>
+        listen<unknown>('settings-page-changed', ({ payload }) => {
+          if (isSettingsPage(payload)) listener(payload);
+        }),
+      async show() {
+        await invokeDesktop('show_settings');
+      },
+      async close() {
+        await invokeDesktop('close_settings');
+      },
+    },
+    titleBarOverlay: navigator.userAgent.includes('Macintosh'),
     documents: documentFiles,
     translation: translationGateway,
     onMenuCommand: (listener) =>

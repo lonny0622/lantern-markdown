@@ -1,7 +1,6 @@
 .editor-paragraph-translation {
   margin-block: var(--ln-space-1) var(--ln-space-3);
   padding: var(--ln-space-2) var(--ln-space-3);
-  border-inline-start: 2px solid var(--ln-color-accent-on-soft);
   border-radius: var(--ln-radius-control);
   background: var(--ln-color-surface-translation);
   color: var(--ln-color-text-translation);
@@ -10,4 +9,53 @@
   line-height: var(--ln-type-doc-translation-line-height);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.editor-paragraph-translation--pending {
+  padding-block: 6px;
+  color: var(--ln-color-text-muted);
+  font-family: var(--ln-type-ui-small-family);
+  font-size: var(--ln-type-ui-small-size);
+}
+
+.editor-paragraph-translation--retrying::before {
+  content: '↻';
+  margin-inline-end: var(--ln-space-2);
+  color: var(--ln-color-text-link);
+}
+
+.editor-paragraph-translation--failed {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--ln-space-2);
+  background: var(--ln-color-status-error-surface);
+  color: var(--ln-color-text-heading);
+  font-family: var(--ln-type-ui-small-family);
+  font-size: var(--ln-type-ui-small-size);
+}
+
+.editor-paragraph-translation__failure-icon {
+  display: inline-grid;
+  inline-size: 15px;
+  block-size: 15px;
+  flex: none;
+  place-items: center;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  color: var(--ln-color-status-error-text);
+  font-weight: var(--ln-type-ui-body-emphasis-weight);
+  line-height: 1;
+}
+
+.editor-paragraph-translation--failed > span:nth-child(2) {
+  min-inline-size: 0;
+  flex: 1 1 9rem;
+}
+
+.editor-paragraph-translation--failed .button {
+  min-block-size: 26px;
+  border-color: var(--ln-color-border-subtle);
+  border-radius: var(--ln-radius-capsule);
+  font-size: inherit;
 }

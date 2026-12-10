@@ -1,8 +1,10 @@
+mod search;
+
 use std::{
     collections::HashMap,
     fs,
     path::{Component, Path, PathBuf},
-    sync::Mutex,
+    sync::{atomic::AtomicU64, Mutex},
 };
 
 use crate::{
@@ -16,6 +18,7 @@ use crate::{
 #[derive(Default)]
 pub(crate) struct Folders {
     state: Mutex<FolderState>,
+    search_generation: AtomicU64,
 }
 
 #[derive(Default)]

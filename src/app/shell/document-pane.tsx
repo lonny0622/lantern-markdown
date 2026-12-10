@@ -6,6 +6,7 @@ import { EditorSurface, type EditorMode, type EditorSurfaceHandle } from '../../
 interface DocumentPaneProps {
   tab: DocumentTab;
   active: boolean;
+  copyText(text: string): Promise<void>;
   register(tabId: string, editor: EditorSurfaceHandle | null): void;
   markEdited(tabId: string): void;
   modeChanged(tabId: string, mode: EditorMode | null): void;
@@ -15,6 +16,7 @@ interface DocumentPaneProps {
 export function DocumentPane({
   tab,
   active,
+  copyText,
   register,
   markEdited,
   modeChanged,
@@ -38,6 +40,7 @@ export function DocumentPane({
       ref={setEditor}
       markdown={tab.markdown}
       visualRecovery={tab.visualRecovery}
+      copyText={copyText}
       initialOffset={tab.initialPosition.offset}
       preferredMode={tab.mode}
       onEdit={onEdit}

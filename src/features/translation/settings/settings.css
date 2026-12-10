@@ -1,6 +1,7 @@
 .translation-settings,
 .translation-settings form,
 .translation-settings fieldset,
+.translation-settings__language,
 .translation-settings fieldset label {
   display: grid;
   gap: var(--ln-space-2);
@@ -13,6 +14,7 @@
 
 .translation-settings fieldset {
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
   margin: 0;
   padding: 0;
   border: 0;
@@ -38,21 +40,32 @@
   inline-size: 100%;
 }
 
-.translation-status {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: var(--ln-space-2);
-  padding: var(--ln-space-1) var(--ln-space-3);
-  border-block-end: 1px solid var(--ln-color-border-subtle);
-  background: var(--ln-color-accent-soft);
-  color: var(--ln-color-accent-on-soft);
+.translation-settings__select {
+  position: relative;
 }
 
-.translation-status output {
-  min-inline-size: 0;
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.translation-settings__select select {
+  appearance: none;
+  padding-inline-end: var(--ln-space-6);
+  cursor: pointer;
+}
+
+.translation-settings__select .icon {
+  position: absolute;
+  inset-inline-end: var(--ln-space-3);
+  inset-block: 0;
+  margin-block: auto;
+  color: var(--ln-color-text-secondary);
+  pointer-events: none;
+}
+
+.translation-settings__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--ln-space-2);
+}
+
+.translation-settings__actions .button {
+  border-radius: var(--ln-radius-capsule);
 }

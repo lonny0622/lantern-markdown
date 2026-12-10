@@ -1,6 +1,6 @@
 import { listen } from '@tauri-apps/api/event';
 
-import type { DocumentFiles } from '../contract';
+import type { DocumentFiles, FolderSearchResult, RecentFile } from '../contract';
 import { invokeDesktop, invalidResponse } from './invoke';
 import {
   isFile,
@@ -21,12 +21,50 @@ async function readBatch(command: 'choose_files' | 'take_open_requests') {
 }
 
 async function readFile(
-  command: 'read_file' | 'open_folder_file' | 'open_document_link',
+  command: 'read_file' | 'open_folder_file' | 'open_document_link' | 'open_recent_file',
   args: Record<string, unknown>,
 ) {
   const result = await invokeDesktop(command, args);
   if (!isFile(result)) throw invalidResponse();
   return result;
+}
+
+function isSearchResult(value: unknown): value is FolderSearchResult {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'hits' in value &&
+    Array.isArray(value.hits) &&
+    value.hits.every(
+      (hit: unknown) =>
+        typeof hit === 'object' &&
+        hit !== null &&
+        'folderId' in hit &&
+        typeof hit.folderId === 'string' &&
+        'entry' in hit &&
+        isFolderEntry(hit.entry) &&
+        !hit.entry.directory,
+    ) &&
+    'truncated' in value &&
+    typeof value.truncated === 'boolean' &&
+    'skipped' in value &&
+    typeof value.skipped === 'number' &&
+    Number.isSafeInteger(value.skipped) &&
+    value.skipped >= 0
+  );
+}
+
+function isRecentFile(value: unknown): value is RecentFile {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'id' in value &&
+    typeof value.id === 'string' &&
+    'name' in value &&
+    typeof value.name === 'string' &&
+    'displayPath' in value &&
+    typeof value.displayPath === 'string'
+  );
 }
 
 export const documentFiles: DocumentFiles = {
@@ -43,6 +81,17 @@ export const documentFiles: DocumentFiles = {
     if (!Array.isArray(result) || !result.every(isFolderEntry)) throw invalidResponse();
     return result;
   },
+  async searchFolders(folderIds, query) {
+    const result = await invokeDesktop('search_folders', { folderIds, query });
+    if (!isSearchResult(result)) throw invalidResponse();
+    return result;
+  },
+  async listRecentFiles() {
+    const result = await invokeDesktop('recent_files');
+    if (!Array.isArray(result) || !result.every(isRecentFile)) throw invalidResponse();
+    return result;
+  },
+  openRecentFile: (id) => readFile('open_recent_file', { id }),
   openFolderFile: (folderId, path) => readFile('open_folder_file', { input: { folderId, path } }),
   readFile: (fileId) => readFile('read_file', { fileId }),
   openDocumentLink: (fileId, relative, folderIds) =>

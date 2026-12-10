@@ -35,10 +35,22 @@ fn request_close(app: &AppHandle<Wry>) -> bool {
 }
 
 pub(super) fn window_event(window: &Window<Wry>, event: &WindowEvent) {
-    if let WindowEvent::CloseRequested { api, .. } = event {
-        if request_close(window.app_handle()) {
+    let app = window.app_handle();
+    let is_settings = window.label() == super::settings::LABEL;
+    match event {
+        WindowEvent::Focused(true) => super::menu::update_window_actions(app, is_settings),
+        WindowEvent::CloseRequested { api, .. }
+            if window.label() == "main" && request_close(app) =>
+        {
             api.prevent_close();
         }
+        WindowEvent::Destroyed if is_settings => super::menu::update_window_actions(app, false),
+        WindowEvent::Destroyed if window.label() == "main" => {
+            if let Some(settings) = app.get_webview_window(super::settings::LABEL) {
+                let _ = settings.close();
+            }
+        }
+        _ => {}
     }
 }
 
@@ -72,6 +84,12 @@ pub(super) fn finish_close(
     close: State<'_, CloseState>,
 ) -> Result<(), DesktopError> {
     close.allowed.store(true, Ordering::Release);
+    if let Some(settings) = window
+        .app_handle()
+        .get_webview_window(super::settings::LABEL)
+    {
+        let _ = settings.close();
+    }
     window.close().map_err(|_| {
         close.allowed.store(false, Ordering::Release);
         DesktopError::new(ErrorCode::HostUnavailable)

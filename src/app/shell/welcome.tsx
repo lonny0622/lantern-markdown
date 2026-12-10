@@ -1,3 +1,5 @@
+import { RecentFiles } from '../../features/documents';
+import type { DocumentFiles } from '../../platform/contract';
 import { Button, Icon, Notice } from '../../ui/primitives';
 
 interface WelcomeProps {
@@ -5,9 +7,11 @@ interface WelcomeProps {
   disabled: boolean;
   openLabel: string;
   notice: string | null;
+  files: Pick<DocumentFiles, 'listRecentFiles'>;
   create(): void;
   open(): void;
   openFolder(): void;
+  openRecent(id: string): Promise<boolean>;
 }
 
 export function Welcome({
@@ -15,9 +19,11 @@ export function Welcome({
   disabled,
   openLabel,
   notice,
+  files,
   create,
   open,
   openFolder,
+  openRecent,
 }: WelcomeProps) {
   return (
     <section className="empty-workspace" aria-labelledby="workspace-title">
@@ -45,6 +51,7 @@ export function Welcome({
         </div>
       )}
       {notice && <Notice kind="error">{notice}</Notice>}
+      {!starting && <RecentFiles files={files} disabled={disabled} onOpen={openRecent} />}
     </section>
   );
 }

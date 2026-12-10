@@ -34,6 +34,7 @@ interface EditorSurfaceProps {
   initialOffset: number;
   preferredMode: EditorMode | null;
   visualRecovery?: VisualRecovery;
+  copyText(text: string): Promise<void>;
   onEdit: () => void;
   onMode: (mode: EditorMode | null) => void;
   onCompositionChange: (composing: boolean) => void;
@@ -46,6 +47,7 @@ export function EditorSurface({
   initialOffset,
   preferredMode,
   visualRecovery,
+  copyText,
   onEdit,
   onMode,
   onCompositionChange,
@@ -54,7 +56,7 @@ export function EditorSurface({
   const host = useRef<HTMLDivElement>(null);
   const container = useRef<HTMLDivElement | null>(null);
   const session = useRef<EditorSession | null>(null);
-  const start = useRef({ markdown, initialOffset, preferredMode, visualRecovery });
+  const start = useRef({ markdown, initialOffset, preferredMode, visualRecovery, copyText });
   const callbacks = useRef({ onEdit, onMode });
   const compositionFrame = useRef(0);
 
@@ -78,6 +80,7 @@ export function EditorSurface({
       initial.initialOffset,
       initial.preferredMode,
       () => callbacks.current.onEdit(),
+      initial.copyText,
       initial.visualRecovery,
     );
     session.current = editor;

@@ -1,3 +1,5 @@
+import { listen } from '@tauri-apps/api/event';
+
 import type { TranslationGateway, TranslationSettings } from '../contract';
 import { invalidResponse, invokeDesktop } from './invoke';
 
@@ -28,6 +30,10 @@ async function readSettings(command: string, args?: Record<string, unknown>) {
 
 export const translationGateway: TranslationGateway = {
   getSettings: () => readSettings('get_translation_settings'),
+  onSettingsChange: (listener) =>
+    listen<unknown>('translation-settings-changed', ({ payload }) => {
+      if (isSettings(payload)) listener(payload);
+    }),
   saveSettings: (input) => readSettings('save_translation_settings', { input }),
   async testSettings(input) {
     const result = await invokeDesktop('test_translation_settings', { input });

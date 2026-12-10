@@ -30,6 +30,7 @@ export function DocumentDecisionDialog({ decision, canSaveTab, onClose }: Docume
     <dialog
       {...modal}
       className="workspace-dialog document-decision"
+      data-decision={decision?.type}
       aria-labelledby="document-decision-title"
       onClose={(event) => onClose(decisionResult(event.currentTarget.returnValue))}
     >
@@ -67,18 +68,23 @@ export function DocumentDecisionDialog({ decision, canSaveTab, onClose }: Docume
         </>
       )}
       <form method="dialog" className="document-decision__actions">
-        <Button type="submit" value="cancel">
+        <Button variant="outline" autoFocus type="submit" value="cancel">
           {decision?.type === 'recover-source' ? '返回编辑' : '取消'}
         </Button>
         {decision?.type === 'close-tab' && (
-          <>
-            <Button type="submit" value="discard">
-              不保存
-            </Button>
-            <Button type="submit" value="save" variant="primary" disabled={!canSaveTab}>
-              保存
-            </Button>
-          </>
+          <Button
+            className="document-decision__discard"
+            variant="outline"
+            type="submit"
+            value="discard"
+          >
+            不保存
+          </Button>
+        )}
+        {decision?.type === 'close-tab' && (
+          <Button type="submit" value="save" variant="primary" disabled={!canSaveTab}>
+            保存
+          </Button>
         )}
         {decision?.type === 'review' && (
           <Button type="submit" value="confirm" variant="primary">

@@ -1,13 +1,15 @@
 use std::{path::PathBuf, sync::Arc};
 
 use tauri::{State, WebviewWindow};
+use tauri_plugin_clipboard_manager::ClipboardExt;
 use tauri_plugin_dialog::DialogExt;
 
 use crate::{
     contracts::{
         workspace::{
-            Checkpoint, CheckpointReceipt, FolderEntry, FolderInput, OpenBatch, OpenFailure,
-            OpenedFolders, ReplaceFileInput, Restoration, SaveAsInput, SaveAsOutcome, SaveAsResult,
+            Checkpoint, CheckpointReceipt, FolderEntry, FolderInput, FolderSearchResult, OpenBatch,
+            OpenFailure, OpenedFolders, RecentFile, ReplaceFileInput, Restoration, SaveAsInput,
+            SaveAsOutcome, SaveAsResult,
         },
         DesktopError, ErrorCode, FileSnapshot, SaveFileInput, SaveFileResult,
     },
@@ -121,6 +123,57 @@ pub(crate) async fn list_folder(
 ) -> Result<Vec<FolderEntry>, DesktopError> {
     let folders = Arc::clone(&folders);
     blocking(move || folders.list(input)).await
+}
+
+#[tauri::command]
+pub(crate) async fn copy_text(window: WebviewWindow, text: String) -> Result<(), DesktopError> {
+    if window.label() != "main" {
+        return Err(DesktopError::new(ErrorCode::NotAuthorized));
+    }
+    crate::documents::check_size(text.as_bytes()).map_err(DesktopError::new)?;
+    let target = window.clone();
+    let (sent, result) = tokio::sync::oneshot::channel();
+    window
+        .run_on_main_thread(move || {
+            // 在同一线程更新剪贴板，避免与 macOS WebView 的剪贴板观察竞争。
+            let copied = target
+                .clipboard()
+                .write_text(text)
+                .map_err(|_| DesktopError::new(ErrorCode::HostUnavailable));
+            let _ = sent.send(copied);
+        })
+        .map_err(|_| DesktopError::new(ErrorCode::HostUnavailable))?;
+    result
+        .await
+        .map_err(|_| DesktopError::new(ErrorCode::HostUnavailable))?
+}
+
+#[tauri::command]
+pub(crate) async fn search_folders(
+    folders: State<'_, Arc<Folders>>,
+    folder_ids: Vec<String>,
+    query: String,
+) -> Result<FolderSearchResult, DesktopError> {
+    let folders = Arc::clone(&folders);
+    let generation = folders.begin_search();
+    blocking(move || folders.search(generation, folder_ids, &query)).await
+}
+
+#[tauri::command]
+pub(crate) async fn recent_files(
+    documents: State<'_, Arc<Documents>>,
+) -> Result<Vec<RecentFile>, DesktopError> {
+    let documents = Arc::clone(&documents);
+    blocking(move || documents.recent_files()).await
+}
+
+#[tauri::command]
+pub(crate) async fn open_recent_file(
+    documents: State<'_, Arc<Documents>>,
+    id: String,
+) -> Result<FileSnapshot, DesktopError> {
+    let documents = Arc::clone(&documents);
+    blocking(move || documents.open_recent_file(&id)).await
 }
 
 #[tauri::command]
@@ -238,7 +291,12 @@ pub(crate) async fn restore_workspace(
     let documents = Arc::clone(&documents);
     let folders = Arc::clone(&folders);
     let workspace = Arc::clone(&workspace);
-    blocking(move || workspace.restore(&documents, &folders)).await
+    blocking(move || {
+        let restored = workspace.restore(&documents, &folders)?;
+        documents.seed_history(&restored);
+        Ok(restored)
+    })
+    .await
 }
 
 #[tauri::command]
