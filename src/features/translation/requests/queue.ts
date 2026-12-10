@@ -82,6 +82,13 @@ export function createTranslationQueue(gateway: TranslationGateway | null) {
 
   function publish() {
     if (paused) return;
+    if (!active) {
+      if (snapshot === EMPTY) return;
+      clearTimeout(retryTimer);
+      snapshot = EMPTY;
+      subscribers.forEach((notify) => notify());
+      return;
+    }
     const translations: (Paragraph & { status: 'ready'; translation: string })[] = [];
     const translatingParagraphs: (Paragraph & { status: 'pending'; retrying: boolean })[] = [];
     const failedParagraphs: (Paragraph & { error: DesktopError; canRetry: boolean })[] = [];
@@ -179,6 +186,7 @@ export function createTranslationQueue(gateway: TranslationGateway | null) {
     source: readonly Paragraph[],
     options?: { stopped: boolean },
   ) {
+    if (!scope && !active) return;
     clearTimeout(timer);
     debouncing = false;
     if (!sameScope(active, scope)) jobs.forEach((_job, text) => remove(text));
