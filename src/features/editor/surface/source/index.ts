@@ -90,9 +90,11 @@ export function createSourceEditor(
     select(offset) {
       view.dispatch({ selection: { anchor: Math.min(offset, view.state.doc.length) } });
     },
-    focus() {
+    focus(scrollToSelection = true) {
       view.focus();
-      view.dispatch({ effects: EditorView.scrollIntoView(view.state.selection.main.head) });
+      if (scrollToSelection) {
+        view.dispatch({ effects: EditorView.scrollIntoView(view.state.selection.main.head) });
+      }
     },
     destroy() {
       i18n.off('languageChanged', updateLanguage);

@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { memo, useCallback } from 'react';
 
 import type { DocumentTab } from '../../features/documents';
 import { EditorSurface, type EditorMode, type EditorSurfaceHandle } from '../../features/editor';
@@ -6,6 +6,7 @@ import { EditorSurface, type EditorMode, type EditorSurfaceHandle } from '../../
 interface DocumentPaneProps {
   tab: DocumentTab;
   active: boolean;
+  retained: boolean;
   copyText(text: string): Promise<void>;
   register(tabId: string, editor: EditorSurfaceHandle | null): void;
   markEdited(tabId: string): void;
@@ -13,9 +14,10 @@ interface DocumentPaneProps {
   compositionChanged(composing: boolean): void;
 }
 
-export function DocumentPane({
+export const DocumentPane = memo(function DocumentPane({
   tab,
   active,
+  retained,
   copyText,
   register,
   markEdited,
@@ -37,6 +39,7 @@ export function DocumentPane({
   return (
     <EditorSurface
       active={active}
+      retained={retained}
       ref={setEditor}
       markdown={tab.markdown}
       visualRecovery={tab.visualRecovery}
@@ -48,4 +51,4 @@ export function DocumentPane({
       onCompositionChange={compositionChanged}
     />
   );
-}
+});

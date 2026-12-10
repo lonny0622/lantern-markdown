@@ -44,8 +44,9 @@ export interface EditorInstance {
   finishComposition(): void;
   readTranslationParagraphs?(): TranslationParagraph[];
   setParagraphTranslations?(translations: readonly ParagraphTranslation[]): void;
-  select(offset: number): void;
-  focus(): void;
+  select(offset: number, markdown: string): void;
+  focus(scrollToSelection?: boolean): void;
+  setViewRetained?(retained: boolean): void;
   runHistory(action: HistoryAction): boolean;
   insertTable?(): boolean;
   destroy(): void | Promise<void>;

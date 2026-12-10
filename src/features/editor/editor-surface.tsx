@@ -15,6 +15,8 @@ import { createEditorSession, type EditorSession } from './surface/session';
 
 import './surface/editor.css';
 
+const RELEASE_VIEW_DELAY_MS = 180;
+
 export interface EditorSurfaceHandle {
   ready(): boolean;
   focus(): void;
@@ -32,6 +34,7 @@ export interface EditorSurfaceHandle {
 
 interface EditorSurfaceProps {
   active: boolean;
+  retained: boolean;
   markdown: string;
   initialOffset: number;
   preferredMode: EditorMode | null;
@@ -45,6 +48,7 @@ interface EditorSurfaceProps {
 
 export function EditorSurface({
   active,
+  retained,
   markdown,
   initialOffset,
   preferredMode,
@@ -107,14 +111,22 @@ export function EditorSurface({
   }, []);
 
   useLayoutEffect(() => {
-    // 只把活动标签接入 DOM，离开的编辑器实例保留撤销栈及选区。
     const holder = container.current;
-    if (active && host.current && holder) host.current.append(holder);
-    session.current?.setActive(active);
-    return () => {
-      if (active) holder?.remove();
-    };
-  }, [active]);
+    const editor = session.current;
+    if (!holder || !editor) return;
+    if (retained && host.current && holder.parentNode !== host.current) {
+      host.current.append(holder);
+    }
+    if (active) editor.setViewRetained(true);
+    editor.setActive(active);
+    if (retained) return;
+    // 把销毁大型 DOM 的工作放到标签切换完成后。
+    const timer = window.setTimeout(() => {
+      holder.remove();
+      editor.setViewRetained(false);
+    }, RELEASE_VIEW_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [active, retained]);
 
   useLayoutEffect(() => {
     if (container.current) refreshEditorLabels(container.current);

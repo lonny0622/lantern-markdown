@@ -29,6 +29,7 @@ const MAX_WORKSPACE_TABS = 128;
 
 function selectTab(state: DocumentState, tabId: string | null): DocumentState {
   const target = state.tabs.find((tab) => tab.tabId === tabId);
+  const visitOrder = 1 + state.tabs.reduce((latest, tab) => Math.max(latest, tab.visitOrder), 0);
   const hasCurrent = state.tabs.some((tab) => tab.tabId === state.activeTabId);
   // 预先创建目标编辑器。加载期间保留当前文档的视图和滚动位置。
   const pending =
@@ -41,9 +42,7 @@ function selectTab(state: DocumentState, tabId: string | null): DocumentState {
   return {
     activeTabId: pending ? state.activeTabId : tabId,
     pendingTabId: pending ? target.tabId : null,
-    tabs: state.tabs.map((tab) =>
-      tab.tabId === tabId && !tab.visited ? { ...tab, visited: true } : tab,
-    ),
+    tabs: state.tabs.map((tab) => (tab === target ? { ...tab, visited: true, visitOrder } : tab)),
   };
 }
 
@@ -316,6 +315,7 @@ export function useDocumentSession(files: DocumentFiles) {
       ...fromFile(file, tabId),
       editorVersion: tab.editorVersion + 1,
       visited: true,
+      visitOrder: tab.visitOrder,
     }));
   }
 

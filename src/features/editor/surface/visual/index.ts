@@ -16,6 +16,7 @@ import { commonmark, htmlSchema, remarkHtmlTransformer } from '@milkdown/kit/pre
 import { gfm, insertTableCommand } from '@milkdown/kit/preset/gfm';
 import type { Node as ProseNode } from '@milkdown/kit/prose/model';
 import { Selection, type EditorState } from '@milkdown/kit/prose/state';
+import { EditorView } from '@milkdown/kit/prose/view';
 import { getMarkdown } from '@milkdown/kit/utils';
 
 import type { EditorHeading } from '../../outline/entries';
@@ -126,7 +127,9 @@ export async function createVisualEditor(
     await editor.destroy().catch(() => undefined);
     throw error;
   }
-  const view = editor.ctx.get(editorViewCtx);
+  const originalView = editor.ctx.get(editorViewCtx);
+  let view = originalView;
+  const viewProps = view.props;
   const baseline = view.state.doc;
   if (initial.visualRecovery) {
     try {
@@ -137,7 +140,9 @@ export async function createVisualEditor(
     }
   }
   const tracker = trackCommittedEdits(view.state.doc, onEdit);
-  const updateLanguage = () => view.setProps({ attributes: visualAttributes() });
+  const updateLanguage = () => {
+    if (!view.isDestroyed) view.setProps({ attributes: visualAttributes() });
+  };
   updateLanguage();
   i18n.on('languageChanged', updateLanguage);
   edits.tracker = tracker;
@@ -286,7 +291,9 @@ export async function createVisualEditor(
     isComposing: () => view.composing,
     readTranslationParagraphs: () => readTranslationParagraphs(view.state.doc),
     setParagraphTranslations(translations) {
-      if (!view.composing && !isComposing()) setParagraphTranslations(view, translations);
+      if (!view.isDestroyed && !view.composing && !isComposing()) {
+        setParagraphTranslations(view, translations);
+      }
     },
     beginComposition() {
       compositionBaseline ??= view.state;
@@ -302,10 +309,27 @@ export async function createVisualEditor(
       }
       tracker.finishComposition();
     },
-    select: (offset) => select(editor.action(getMarkdown()), offset),
-    focus() {
+    select: (offset, markdown) => select(markdown.slice(bom.length), offset),
+    focus(scrollToSelection = true) {
       view.focus();
-      view.dispatch(view.state.tr.scrollIntoView());
+      if (scrollToSelection) view.dispatch(view.state.tr.scrollIntoView());
+    },
+    setViewRetained(retained) {
+      if (!retained) {
+        if (view.isDestroyed) return;
+        // 已销毁的视图仍持有不可变 EditorState，释放 DOM 时保留文档、选区和历史。
+        view.destroy();
+        view.dom.replaceChildren();
+      } else if (view.isDestroyed) {
+        view = new EditorView(root, {
+          ...viewProps,
+          state: view.state,
+          attributes: visualAttributes(),
+        });
+        view.dom.classList.add('editor');
+        view.dom.setAttribute('role', 'textbox');
+        editor.ctx.set(editorViewCtx, view);
+      }
     },
     insertTable() {
       if (
@@ -319,6 +343,10 @@ export async function createVisualEditor(
     },
     destroy: async () => {
       i18n.off('languageChanged', updateLanguage);
+      if (view !== originalView) {
+        view.destroy();
+        view.dom.replaceChildren();
+      }
       await editor.destroy();
     },
   };

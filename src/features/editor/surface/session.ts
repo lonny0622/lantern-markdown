@@ -31,6 +31,7 @@ export function createEditorSession(
     ...(recovery && { visualRecovery: { originalMarkdown: markdown, structure: recovery } }),
   };
   const instances: Partial<Record<EditorMode, EditorInstance>> = {};
+  const modeMarkdown: Partial<Record<EditorMode, string>> = {};
   let mode: EditorMode = recovery
     ? 'visual'
     : shouldOpenAsSource(markdown)
@@ -40,6 +41,7 @@ export function createEditorSession(
   let composing = false;
   let disposed = false;
   let active = false;
+  let retainView = true;
   let editRevision = 0;
   let confirmedMarkdown: string | undefined;
   let cached:
@@ -74,7 +76,7 @@ export function createEditorSession(
     busy = true;
     try {
       const previous = instances[next];
-      if (previous?.capture().markdown !== snapshot.markdown) {
+      if (!previous || modeMarkdown[next] !== snapshot.markdown) {
         if (previous) {
           delete instances[next];
           await previous.destroy();
@@ -98,9 +100,14 @@ export function createEditorSession(
           return null;
         }
         instances[next] = instance;
+        if (!retainView) instance.setViewRetained?.(false);
       } else {
-        previous?.select(snapshot.offset);
+        previous.setViewRetained?.(true);
+        previous.select(snapshot.offset, snapshot.markdown);
       }
+      // 离开模式时已拿到编辑后的原文，另一侧离屏时不需要再次序列化来核对。
+      modeMarkdown[mode] = snapshot.markdown;
+      modeMarkdown[next] = snapshot.markdown;
       // 编辑会话同步交接可见性和焦点，React 只订阅当前模式。
       if (next !== mode) instances[mode]?.setParagraphTranslations?.([]);
       elements[mode].inert = true;
@@ -187,9 +194,20 @@ export function createEditorSession(
       instances[mode]?.confirmSavedMarkdown?.(markdown);
     },
     setActive(isActive: boolean) {
+      if (active === isActive) return;
       active = isActive;
-      if (isActive) instances[mode]?.focus();
+      // 工作区会另行恢复标签滚动位置，激活时只恢复焦点。
+      if (isActive) instances[mode]?.focus(false);
       else instances[mode]?.setParagraphTranslations?.([]);
+    },
+    setViewRetained(retained: boolean) {
+      if (retainView === retained) return;
+      retainView = retained;
+      if (retained) {
+        instances[mode]?.setViewRetained?.(true);
+      } else {
+        for (const instance of Object.values(instances)) instance.setViewRetained?.(false);
+      }
     },
     beginComposition() {
       composing = true;

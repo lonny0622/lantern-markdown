@@ -64,6 +64,7 @@ import { LocalSettings } from '../settings';
 import { DocumentControls } from './document-controls';
 import { DocumentDecisionDialog } from './document-decision';
 import { DocumentPane } from './document-pane';
+import { retainedEditorTabs } from './retained-editor-tabs';
 import { useWorkspaceEvents, useWorkspaceStartup } from './use-workspace-lifecycle';
 import { Welcome } from './welcome';
 
@@ -271,6 +272,10 @@ export function Workspace({
   ]);
 
   const activeId = state.activeTabId;
+  const retainedTabs = useMemo(
+    () => retainedEditorTabs(state.tabs, activeId, state.pendingTabId),
+    [state.tabs, activeId, state.pendingTabId],
+  );
   const editorVersion = document?.editorVersion;
   const activeMode = document?.mode;
   const modeChanged = useCallback(
@@ -673,6 +678,7 @@ export function Workspace({
                 dirty: isDirty(tab),
               }))}
               activeTabId={activeId}
+              pendingTabId={state.pendingTabId}
               disabled={actions.blocked}
               activate={actions.activate}
               close={actions.closeTab}
@@ -749,6 +755,7 @@ export function Workspace({
                           key={`${tab.tabId}:${tab.editorVersion}`}
                           tab={tab}
                           active={tab.tabId === activeId}
+                          retained={retainedTabs.has(tab.tabId)}
                           register={register}
                           markEdited={documents.markEdited}
                           copyText={copyText}

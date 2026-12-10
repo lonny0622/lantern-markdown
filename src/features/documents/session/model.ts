@@ -13,6 +13,7 @@ export interface DocumentTab {
   tabId: string;
   editorVersion: number;
   visited: boolean;
+  visitOrder: number;
   editorReady: boolean;
   editorFailed: boolean;
   fileId: string | null;
@@ -79,6 +80,7 @@ export function fromFile(file: FileSnapshot, tabId: string = crypto.randomUUID()
     tabId,
     editorVersion: 0,
     visited: false,
+    visitOrder: 0,
     editorReady: false,
     editorFailed: false,
     fileId: file.fileId,
@@ -102,6 +104,7 @@ export function fromRestored(tab: RestoredTab): DocumentTab {
     tabId: tab.tabId,
     editorVersion: 0,
     visited: false,
+    visitOrder: 0,
     editorReady: false,
     editorFailed: false,
     fileId: tab.fileId,
