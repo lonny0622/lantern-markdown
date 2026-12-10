@@ -48,6 +48,7 @@ body {
   :root {
     --ln-motion-drawer: 0ms;
     --ln-motion-dialog: 0ms;
+    --ln-motion-dialog-dismiss: 0ms;
     --ln-motion-scrollbar: 0ms;
   }
 }

@@ -5,9 +5,8 @@
   padding: var(--ln-space-5);
   border: 1px solid var(--ln-color-border-subtle);
   border-radius: var(--ln-radius-dialog);
-  background: color-mix(in srgb, var(--ln-color-surface-canvas) 88%, transparent);
+  background: var(--ln-color-surface-raised);
   box-shadow: var(--ln-elevation-dialog);
-  backdrop-filter: blur(28px) saturate(180%);
   color: var(--ln-color-text-body);
 }
 
@@ -24,11 +23,11 @@
 
 .workspace-dialog[data-closing] {
   pointer-events: none;
-  animation: dialog-out var(--ln-motion-dialog) ease-in both;
+  animation: dialog-out var(--ln-motion-dialog-dismiss) ease-in both;
 }
 
 .workspace-dialog[data-closing]::backdrop {
-  animation: dialog-backdrop-out var(--ln-motion-dialog) ease-in both;
+  animation: dialog-backdrop-out var(--ln-motion-dialog-dismiss) ease-in both;
 }
 
 @keyframes dialog-in {
