@@ -23,6 +23,7 @@ interface DocumentLinkOptions {
   editor(): EditorSurfaceHandle | null;
   run(action: () => Promise<FileSnapshot>): Promise<FileSnapshot | undefined>;
   open(file: FileSnapshot): boolean;
+  edit(anchor: HTMLAnchorElement): boolean;
   notify(message: UiMessage): void;
 }
 
@@ -46,6 +47,7 @@ export function useDocumentLinks({
   editor,
   run,
   open,
+  edit,
   notify,
 }: DocumentLinkOptions) {
   const pending = useRef<{ fileId: string; fragment: string } | null>(null);
@@ -146,5 +148,13 @@ export function useDocumentLinks({
     void follow(link.getAttribute('href') ?? '');
   }
 
-  return { onClickCapture, onKeyDownCapture };
+  function onContextMenuCapture(event: MouseEvent<HTMLElement>) {
+    const link = linkElement(event.target);
+    if (!blocked && link && edit(link)) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  }
+
+  return { onClickCapture, onKeyDownCapture, onContextMenuCapture };
 }

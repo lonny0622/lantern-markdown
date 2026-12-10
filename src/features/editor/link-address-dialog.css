@@ -1,0 +1,44 @@
+.workspace-dialog.link-address-dialog {
+  position: fixed;
+  inset: auto;
+  inline-size: min(340px, calc(100% - 2 * var(--ln-space-3)));
+  margin: 0;
+  padding: var(--ln-space-4);
+}
+
+.workspace-dialog.link-address-dialog::backdrop {
+  background: transparent;
+}
+
+.link-address-dialog form,
+.link-address-dialog label,
+.link-address-dialog__text {
+  display: grid;
+  gap: var(--ln-space-1);
+  min-inline-size: 0;
+}
+
+.link-address-dialog form {
+  gap: var(--ln-space-3);
+}
+
+.link-address-dialog__text p {
+  overflow: hidden;
+  color: var(--ln-color-text-heading);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.link-address-dialog__text span {
+  color: var(--ln-color-text-secondary);
+}
+
+.link-address-dialog [role='alert'] {
+  color: var(--ln-color-status-error-text);
+}
+
+.link-address-dialog__actions {
+  display: flex;
+  flex-direction: row-reverse;
+  gap: var(--ln-space-2);
+}

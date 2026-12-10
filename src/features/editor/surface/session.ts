@@ -125,6 +125,11 @@ export function createEditorSession(
   return {
     ready: () => instances[mode] !== undefined,
     insertTable: () => !busy && !composing && (instances[mode]?.insertTable?.() ?? false),
+    beginLinkEdit(anchor?: HTMLAnchorElement) {
+      const editor = instances[mode];
+      if (!active || busy || composing || editor?.isComposing()) return null;
+      return editor?.beginLinkEdit?.(anchor) ?? null;
+    },
     runHistory(action: HistoryAction) {
       const editor = instances[mode];
       return (

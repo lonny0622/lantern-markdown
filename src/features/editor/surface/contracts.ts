@@ -5,6 +5,14 @@ import type { EditorHeading } from '../outline/entries';
 export type EditorMode = 'visual' | 'source';
 export type HistoryAction = 'undo' | 'redo';
 
+export interface LinkEdit {
+  address: string;
+  label: string;
+  anchor: { left: number; top: number; bottom: number };
+  apply(address: string): 'applied' | 'invalid' | 'stale';
+  restoreFocus(): void;
+}
+
 /** 位置使用当前可视文档的 ProseMirror 块起点，变更后须重新识别。 */
 export interface TranslationParagraph {
   position: number;
@@ -49,6 +57,7 @@ export interface EditorInstance {
   setViewRetained?(retained: boolean): void;
   runHistory(action: HistoryAction): boolean;
   insertTable?(): boolean;
+  beginLinkEdit?(anchor?: HTMLAnchorElement): LinkEdit | null;
   destroy(): void | Promise<void>;
 }
 

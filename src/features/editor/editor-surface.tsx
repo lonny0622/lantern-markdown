@@ -8,6 +8,7 @@ import type {
   EditorMode,
   EditorSnapshot,
   HistoryAction,
+  LinkEdit,
   ParagraphTranslation,
   TranslationParagraph,
 } from './surface/contracts';
@@ -21,6 +22,7 @@ export interface EditorSurfaceHandle {
   ready(): boolean;
   focus(): void;
   insertTable(): boolean;
+  beginLinkEdit(anchor?: HTMLAnchorElement): LinkEdit | null;
   runHistory(action: HistoryAction): boolean;
   readTranslationParagraphs(): TranslationParagraph[];
   setParagraphTranslations(translations: readonly ParagraphTranslation[]): void;
@@ -154,6 +156,7 @@ export function EditorSurface({
       ready: () => session.current?.ready() ?? false,
       focus: () => session.current?.focus(),
       insertTable: () => session.current?.insertTable() ?? false,
+      beginLinkEdit: (anchor) => session.current?.beginLinkEdit(anchor) ?? null,
       runHistory: (action) => session.current?.runHistory(action) ?? false,
       readTranslationParagraphs: () => session.current?.readTranslationParagraphs() ?? [],
       setParagraphTranslations: (translations) =>

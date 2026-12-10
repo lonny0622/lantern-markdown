@@ -13,6 +13,7 @@ interface DocumentControlsProps {
   openFolder(): void;
   switchMode(): void;
   insertTable(): void;
+  editLink(): void;
   preview: { visible: boolean; toggle(): void };
   translationProgress?: ReactNode;
   bilingual?: {
@@ -124,16 +125,27 @@ export function DocumentControls(props: DocumentControlsProps) {
               {t('common.saveAs')}
             </Button>
             {formatted ? (
-              <Button
-                disabled={disabled}
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => {
-                  close();
-                  props.insertTable();
-                }}
-              >
-                {t('editor.insertTable')}
-              </Button>
+              <>
+                <Button
+                  disabled={disabled}
+                  onClick={() => {
+                    close();
+                    props.editLink();
+                  }}
+                >
+                  {t('editor.editLink')}
+                </Button>
+                <Button
+                  disabled={disabled}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => {
+                    close();
+                    props.insertTable();
+                  }}
+                >
+                  {t('editor.insertTable')}
+                </Button>
+              </>
             ) : (
               <Button
                 aria-pressed={preview.visible}

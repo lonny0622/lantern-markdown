@@ -24,6 +24,7 @@ import type { EditorInstance, EditorSnapshot, OnEdit } from '../contracts';
 import { trackCommittedEdits } from '../edit-tracker';
 import { shouldOpenAsSource, splitMarkdown } from '../markdown-text';
 import { keepBlockSpacing, keepsUntouchedSource, patchParagraphs } from './markdown-source';
+import { beginLinkEdit } from './link';
 import { captureVisualRecovery, restoreVisualRecovery } from './recovery';
 import { blockHtml, groupedHtml, inlineHtml } from './blocks/html-schema';
 import { visualCodeHighlight } from './blocks/highlight';
@@ -240,6 +241,7 @@ export async function createVisualEditor(
   }
 
   return {
+    beginLinkEdit: (anchor) => (view.isDestroyed ? null : beginLinkEdit(view, anchor)),
     runHistory: (action) =>
       editor.ctx.get(commandsCtx).call(action === 'undo' ? undoCommand.key : redoCommand.key),
     capture() {

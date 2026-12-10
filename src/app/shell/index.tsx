@@ -17,12 +17,14 @@ import {
   useDocumentSession,
 } from '../../features/documents';
 import {
+  LinkAddressDialog,
   OutlinePanel,
   SourcePreview,
   recoveryContent,
   useDocumentOutline,
   type EditorMode,
   type EditorSurfaceHandle,
+  type LinkEdit,
 } from '../../features/editor';
 import {
   displayTranslationLanguage,
@@ -107,6 +109,7 @@ export function Workspace({
   const pendingScroll = useRef<{ tabId: string; offset: number } | null>(null);
   const frame = useRef<HTMLDivElement>(null);
   const [localSettings, setLocalSettings] = useState<SettingsPage | null>(null);
+  const [linkEdit, setLinkEdit] = useState<LinkEdit | null>(null);
   const settingsTrigger = useRef<HTMLButtonElement>(null);
   const bilingualButton = useRef<HTMLButtonElement>(null);
   const searchButton = useRef<HTMLButtonElement>(null);
@@ -205,7 +208,26 @@ export function Workspace({
       return latest.tabs.find((tab) => tab.tabId === targetId)?.fileId === file.fileId;
     },
     notify: setNotice,
+    edit: editLink,
   });
+
+  function editLink(anchor?: HTMLAnchorElement) {
+    if (
+      starting ||
+      actions.blocked ||
+      composing ||
+      document?.mode !== 'visual' ||
+      window.document.querySelector('dialog:modal')
+    )
+      return false;
+    const edit = getEditor()?.beginLinkEdit(anchor);
+    if (!edit) {
+      if (!anchor) setNotice(message('editor.linkSelectionRequired'));
+      return false;
+    }
+    setLinkEdit(edit);
+    return true;
+  }
   const { flush, request } = useWorkspaceCheckpoint({
     files,
     generation,
@@ -355,6 +377,18 @@ export function Workspace({
       return;
     }
     if (event.isComposing) return;
+    if (
+      key === 'k' &&
+      !event.shiftKey &&
+      event.target instanceof Element &&
+      event.target.closest('.editor-surface') &&
+      document?.mode === 'visual'
+    ) {
+      event.preventDefault();
+      const anchor = event.target.closest<HTMLAnchorElement>('a[href]');
+      editLink(anchor ?? undefined);
+      return;
+    }
     if (key === 'z' && event.target instanceof Element && event.target.closest('.editor-surface')) {
       // 编辑器的键位先运行，窗口只补上未处理的快捷键。
       if (!event.defaultPrevented) {
@@ -579,6 +613,7 @@ export function Workspace({
               saveAs={() => actions.saveActive(true)}
               switchMode={() => void actions.switchMode()}
               insertTable={() => getEditor()?.insertTable()}
+              editLink={() => editLink()}
               preview={{
                 visible: previewTab === activeId,
                 toggle: () => setPreviewTab(previewTab === activeId ? null : activeId),
@@ -864,6 +899,7 @@ export function Workspace({
           onSettings={() => openSettings('translation')}
         />
       )}
+      {linkEdit && <LinkAddressDialog edit={linkEdit} onClose={() => setLinkEdit(null)} />}
       <DocumentDecisionDialog
         decision={actions.decision}
         canSaveTab={state.pendingTabId === null && (document?.editorReady ?? false)}
